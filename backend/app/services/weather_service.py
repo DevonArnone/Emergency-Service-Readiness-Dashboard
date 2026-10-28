@@ -18,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 FAIRFAX_POINT = (38.8462, -77.3064)
 LOCATION_NAME = "Fairfax County, Virginia"
+HOURLY_LIMIT = 48
+ALERT_GEOMETRIES = {"Polygon", "MultiPolygon"}
 
 
 class FairfaxWeatherService:
@@ -69,6 +71,7 @@ class FairfaxWeatherService:
             if not self._is_safe_nws_url(forecast_url, base_url):
                 raise ValueError("NWS point response contained an invalid forecast URL")
             forecast = self._get_json(client, forecast_url)
+            hourly = self._get_hourly(client, point.get("properties", {}).get("forecastHourly"), base_url)
             alerts = self._get_json(
                 client,
                 f"{base_url}/alerts/active",
@@ -77,6 +80,7 @@ class FairfaxWeatherService:
 
         forecast_properties = forecast.get("properties") or {}
         periods = [self._normalize_period(period) for period in forecast_properties.get("periods", [])[:14]]
+        hourly_periods = [self._normalize_hourly(period) for period in hourly[:HOURLY_LIMIT]]
         alert_rows = [self._normalize_alert(feature) for feature in alerts.get("features", [])[:20]]
         retrieved_at = datetime.now(timezone.utc).isoformat()
         first_period = periods[0] if periods else None
@@ -87,6 +91,7 @@ class FairfaxWeatherService:
             "message": None,
             "location": LOCATION_NAME,
             "forecast_periods": periods,
+            "hourly_periods": hourly_periods,
             "active_alerts": alert_rows,
             "wind": {
                 "speed": first_period["wind_speed"] if first_period else None,
@@ -108,6 +113,17 @@ class FairfaxWeatherService:
         if not isinstance(payload, dict):
             raise ValueError("NWS response was not an object")
         return payload
+
+    def _get_hourly(self, client: httpx.Client, url: object, base_url: str) -> list:
+        """The hourly forecast enriches the report; losing it never fails the period forecast."""
+        if not self._is_safe_nws_url(url, base_url):
+            return []
+        try:
+            periods = self._get_json(client, url).get("properties", {}).get("periods", [])
+        except (httpx.HTTPError, ValueError, AttributeError) as exc:
+            logger.warning("NWS hourly forecast failed: %s", type(exc).__name__)
+            return []
+        return periods if isinstance(periods, list) else []
 
     @staticmethod
     def _is_safe_nws_url(url: object, base_url: str) -> bool:
@@ -142,8 +158,24 @@ class FairfaxWeatherService:
         }
 
     @staticmethod
+    def _normalize_hourly(period: dict) -> dict:
+        return {
+            "start_time": period.get("startTime"),
+            "is_daytime": period.get("isDaytime"),
+            "temperature": period.get("temperature"),
+            "temperature_unit": period.get("temperatureUnit"),
+            "probability_of_precipitation": (
+                (period.get("probabilityOfPrecipitation") or {}).get("value")
+            ),
+            "wind_speed": period.get("windSpeed"),
+            "wind_direction": period.get("windDirection"),
+            "short_forecast": period.get("shortForecast"),
+        }
+
+    @staticmethod
     def _normalize_alert(feature: dict) -> dict:
         properties = feature.get("properties") or {}
+        geometry = feature.get("geometry")
         return {
             "id": feature.get("id") or properties.get("id"),
             "event": properties.get("event"),
@@ -156,6 +188,7 @@ class FairfaxWeatherService:
             "onset": properties.get("onset"),
             "ends": properties.get("ends"),
             "sender_name": properties.get("senderName"),
+            "geometry": geometry if isinstance(geometry, dict) and geometry.get("type") in ALERT_GEOMETRIES else None,
         }
 
     @staticmethod
@@ -167,6 +200,7 @@ class FairfaxWeatherService:
             "message": "National Weather Service data is temporarily unavailable.",
             "location": LOCATION_NAME,
             "forecast_periods": [],
+            "hourly_periods": [],
             "active_alerts": [],
             "wind": {"speed": None, "direction": None},
             "source": {

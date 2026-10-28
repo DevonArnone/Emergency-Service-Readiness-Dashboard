@@ -92,7 +92,10 @@ test('contingency apparatus, crew, URL, reset, and read-only restrictions work',
 test('weather handles selection, missing readings, stale and unavailable reports', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const now = new Date().toISOString()
-  const fixture = { status: 'stale', available: true, stale: true, location: 'Fairfax County', message: 'Cached report', wind: { speed: '12 mph', direction: 'NW' }, source: { name: 'National Weather Service', url: 'https://weather.gov', source_updated_at: now, retrieved_at: now }, active_alerts: [], forecast_periods: [
+  const hourStart = Date.now() - 20 * 60 * 1000
+  const hourly_periods = Array.from({ length: 48 }, (_, hour) => ({ start_time: new Date(hourStart + hour * 3_600_000).toISOString(), is_daytime: hour % 24 < 12, temperature: hour === 5 ? null : 60 + (hour % 12), temperature_unit: 'F', probability_of_precipitation: (hour * 7) % 60, wind_speed: '9 mph', wind_direction: 'SW', short_forecast: 'Mostly Cloudy' }))
+  const active_alerts = [{ id: 'alert-flood', event: 'Flood Watch', severity: 'Moderate', headline: 'Flood Watch for Fairfax County', onset: now, ends: now, geometry: { type: 'Polygon', coordinates: [[[-77.45, 38.75], [-77.15, 38.75], [-77.15, 38.95], [-77.45, 38.75]]] } }]
+  const fixture = { status: 'stale', available: true, stale: true, location: 'Fairfax County', message: 'Cached report', wind: { speed: '12 mph', direction: 'NW' }, source: { name: 'National Weather Service', url: 'https://weather.gov', source_updated_at: now, retrieved_at: now }, active_alerts, hourly_periods, forecast_periods: [
     { number: 1, name: 'Today', start_time: now, temperature: 70, temperature_unit: 'F', wind_speed: '12 mph', wind_direction: 'NW', short_forecast: 'Sunny', detailed_forecast: 'Sunny forecast period.' },
     { number: 2, name: 'Tonight', start_time: now, temperature: null, temperature_unit: 'F', wind_speed: '5 mph', wind_direction: 'S', short_forecast: 'Cloudy', detailed_forecast: 'Cloudy forecast period.' },
   ] }
@@ -101,13 +104,24 @@ test('weather handles selection, missing readings, stale and unavailable reports
   await expect(page.locator('[data-ui="forecast"]')).toContainText('stale cached report')
   await expect(page.getByRole('status').filter({ hasText: 'stale cached report' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'National Weather Service' })).toHaveAttribute('href', 'https://weather.gov')
+  await expect(page.locator('[data-ui="hourly-chart"]')).toHaveAttribute('data-mode', 'hourly')
+  await expect(page.locator('[data-ui="conditions"]')).toContainText('60°F')
+  const radar = page.locator('[data-ui="radar-track"]')
+  await radar.focus()
+  await radar.press('End')
+  await expect(page.locator('[data-ui="radar-frame"]')).toHaveText('Latest')
+  await radar.press('ArrowLeft')
+  await expect(page.locator('[data-ui="radar-frame"]')).toHaveText('−5 min')
+  await expect(radar).toHaveAttribute('aria-valuenow', '9')
+  await page.getByRole('button', { name: 'Show area' }).click()
+  await expect(page.getByRole('button', { name: 'Shown on map' })).toHaveAttribute('aria-pressed', 'true')
   await page.locator('[data-ui="forecast-periods"] button').nth(1).click()
   await expect(page.locator('[data-ui="forecast-selection"] h3')).toHaveText('Tonight')
   await expect(page.locator('[data-ui="forecast-selection"]')).toContainText('Wind from S')
   await expect(page.locator('[data-ui="forecast-periods"] button').nth(1).locator('strong')).toHaveText('—')
   expect(await page.locator('[data-ui="forecast-periods"] button').first().evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
   await page.unroute('**/api/weather/fairfax')
-  await page.route('**/api/weather/fairfax', route => route.fulfill({ json: { ...fixture, status: 'unavailable', available: false, stale: false, forecast_periods: [] } }))
+  await page.route('**/api/weather/fairfax', route => route.fulfill({ json: { ...fixture, status: 'unavailable', available: false, stale: false, forecast_periods: [], hourly_periods: [], active_alerts: [] } }))
   await page.reload()
   await expect(page.getByText('Temperature readings unavailable.', { exact: false })).toBeVisible()
   await expect(page.locator('[data-ui="forecast-periods"] button')).toHaveCount(0)

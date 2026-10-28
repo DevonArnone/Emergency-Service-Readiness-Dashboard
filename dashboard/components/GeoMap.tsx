@@ -5,9 +5,10 @@ import { MapboxOverlay } from '@deck.gl/mapbox'
 import { ArcLayer, ColumnLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { Delaunay } from 'd3-delaunay'
 import { Box, Compass, Crosshair, Expand, Layers as LayersIcon, Minus, Plus } from 'lucide-react'
-import { AttributionControl, Map as MapLibreMap, Marker, ScaleControl, setWorkerUrl } from 'maplibre-gl'
+import { AttributionControl, Map as MapLibreMap, Marker, ScaleControl } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CONDITION_LABEL, INCIDENT_TYPE_LABEL, LAYER_LABEL, LAYER_NOTE, stationNumber, stationRows, type MapLayer, type StationRow } from '@/lib/map/stations'
+import { configureWorker, tokenColor, webglAvailable, type RGBA } from '@/lib/map/engine'
 import { BASEMAP_SOURCE, buildStyle, countyBounds, readPalette, type CountyCollection } from '@/lib/map/style'
 import type { Incident, Station, UnitReadiness } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
@@ -40,43 +41,9 @@ export type GeoMapProps = {
   layersOpenDefault?: boolean
 }
 
-type RGBA = [number, number, number, number]
 const MILE = 1609.344
 const RINGS = [1, 3, 5]
 const LAYER_ORDER: MapLayer[] = ['stations', 'incidents', 'risk', 'links', 'areas', 'columns', 'terrain', 'buildings']
-
-let workerConfigured = false
-function configureWorker() {
-  if (workerConfigured) return
-  // Served from public/ (copied by scripts/copy-map-worker.mjs) so dev and production bundles agree on its URL.
-  setWorkerUrl('/vendor/maplibre-gl-worker.mjs')
-  workerConfigured = true
-}
-
-function webglAvailable() {
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
-
-/** Resolves a CSS color token (hex or rgba) to deck.gl's RGBA tuple. */
-function tokenColor(name: string, alpha?: number): RGBA {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  const hex = value.match(/^#([0-9a-f]{6})$/i)
-  if (hex) {
-    const n = parseInt(hex[1], 16)
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, alpha ?? 255]
-  }
-  const rgba = value.match(/rgba?\(([^)]+)\)/)
-  if (rgba) {
-    const [r, g, b, a = '1'] = rgba[1].split(',').map((part) => part.trim())
-    return [Number(r), Number(g), Number(b), alpha ?? Math.round(Number(a) * 255)]
-  }
-  return [255, 255, 255, alpha ?? 255]
-}
 
 const coordsOf = (item: { latitude?: number | null; longitude?: number | null }): [number, number] | null => (item.latitude && item.longitude ? [item.longitude, item.latitude] : null)
 const formatLat = (lat: number) => `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? 'N' : 'S'}`

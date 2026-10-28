@@ -1,0 +1,24 @@
+/* Forecast chart on the stage: one grammar with the timelines (faint grid, mono ticks, glowing now line, hover crosshair). */
+.scroller { padding: 6px 12px 0; overflow-x: auto; }
+.scroller:focus-visible { outline: 2px solid var(--stage-cobalt); outline-offset: -2px; }
+.plot { position: relative; min-width: 620px; cursor: crosshair; }
+.plot svg { display: block; width: 100%; height: auto; }
+.grid { stroke: var(--stage-rule); stroke-width: 1; }
+.gridFaint { stroke: var(--stage-rule); stroke-width: 1; stroke-dasharray: 2 4; }
+.axis { fill: var(--stage-ink-2); font-family: var(--font-mono); font-size: 11px; }
+.tick { fill: var(--stage-ink-2); font-family: var(--font-mono); font-size: 10.5px; }
+.tick[data-day] { fill: var(--stage-ink); font-weight: 600; }
+.night { fill: rgba(0, 0, 0, 0.26); }
+.nightLabel { fill: var(--stage-quiet); font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+.span { fill: var(--chart-cursor); stroke: color-mix(in srgb, var(--stage-cobalt) 45%, transparent); stroke-width: 1; }
+.glow { fill: none; stroke: var(--stage-cobalt); stroke-width: 5; opacity: 0.55; }
+.line { fill: none; stroke: var(--stage-cobalt); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.dot { fill: var(--stage-cobalt); stroke: var(--stage); stroke-width: 2; }
+.hoverDot { fill: var(--stage-ink); stroke: var(--stage-cobalt); stroke-width: 2.5; pointer-events: none; }
+.rain { fill: var(--map-stream); opacity: 0.8; transition: opacity 120ms var(--ease-out); }
+.rain[data-hover] { opacity: 1; fill: color-mix(in srgb, var(--map-stream) 70%, var(--stage-ink)); }
+.arrow { fill: var(--stage-ink-2); }
+.windText { fill: var(--stage-ink-2); font-family: var(--font-mono); font-size: 9.5px; }
+.now line { stroke: var(--stage-cobalt); stroke-width: 2; filter: drop-shadow(0 0 4px var(--stage-glow)); }
+.now rect { fill: var(--stage-cobalt); }
+.now text { fill: var(--stage); font-family: var(--font-mono); font-size: 9px; font-weight: 600; }
