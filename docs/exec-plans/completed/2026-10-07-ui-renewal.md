@@ -9,7 +9,7 @@ Replace the retro paper-and-control-room presentation with a modern operating in
 - `dashboard/app/**` pages, layout, system states, and all stylesheets.
 - `dashboard/components/**` shell, shared primitives, map, and workspace components.
 - `dashboard/tests/**` selectors tied to discarded layouts (behavioral assertions kept).
-- `DESIGN.md`, `.impeccable/design.json`, `.impeccable/surfaces/*`, `PRODUCT.md` brand commitments, README captures in `pictures/`.
+- Local design notes, brand guidelines and README captures in `pictures/`.
 - One new runtime dependency: `motion` (lazy-loaded features, reduced-motion aware).
 
 ## Out of Scope
@@ -48,18 +48,18 @@ Backend routes, schemas, migrations, permissions, realtime events, query-cache k
 
 ## Implementation Steps
 
-- [x] Baseline: read every page, component, hook, and test; capture all surfaces at 1536 and 390 into `.impeccable/review/renewal-baseline/`.
+- [x] Baseline: read every page, component, hook, and test; capture all surfaces at 1536 and 390 for local comparison.
 - [x] Record this plan and the replacement surface briefs.
 - [x] Foundation: tokens, type, shell and grouped navigation, page header, toolbar, summary strip, inspector and drawer, dialogs, tables, tabs, badges, loading, empty, error, and system states. Remove superseded global styles as pages migrate.
 - [x] Signature workspaces: County overview (with Stations and Resource status), Units, Incidents, Alerts.
 - [x] Remaining workspaces: Personnel, Scheduling, Credentials, Analytics, Plans & Hazards, Weather, Administration.
 - [x] Per batch: desktop and mobile capture together, one consolidated correction pass, one confirming capture; design detector on changed targets.
 - [x] Update browser tests tied to discarded layouts; run Chromium and Firefox suites and authenticated journeys.
-- [x] Independent finish review; refresh `DESIGN.md`, its sidecar, briefs, `PRODUCT.md` brand commitments, and README captures.
+- [x] Independent finish review; refresh local design notes, brand guidelines and README captures.
 
 ## Validation
 
-`npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run test:e2e` (Chromium and Firefox), `npx playwright test -c playwright.auth.config.ts` where the local PostgreSQL, Redis, and Keycloak stack is available, and `make check-harness`. Captures live under `.impeccable/review/` until the final gallery refresh.
+`npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run test:e2e` (Chromium and Firefox), `npx playwright test -c playwright.auth.config.ts` where the local PostgreSQL, Redis, and Keycloak stack is available, and `make check-harness`. Keep review captures local until the final gallery refresh.
 
 ## Decision Log
 
@@ -76,7 +76,7 @@ Backend routes, schemas, migrations, permissions, realtime events, query-cache k
 
 ## Completion Notes
 
-Shipped on branch `ui-renewal`: a new token system and shell, shared page header, summary strip, toolbar with filter disclosure, docked inspector and drawer, dialog system, and system states; all fifteen surfaces rebuilt; superseded stylesheets and components removed; `DESIGN.md`, its sidecar, the surface briefs, `PRODUCT.md`, and the README gallery replaced.
+Shipped on branch `ui-renewal`: a new token system and shell, shared page header, summary strip, toolbar with filter disclosure, docked inspector and drawer, dialog system, and system states; all fifteen surfaces rebuilt; superseded stylesheets and components removed; local design notes and the README gallery updated.
 
 Verified: lint, TypeScript, production build, 58 Chromium and Firefox checks (workflows, deep-link reloads, scope, filtering, pagination, exports, back navigation, read-only gating, failed-query recovery, stale and unavailable weather, not-found), no horizontal overflow from 320px to 1920px, no serious or critical axe findings at 1536px and 390px, the 10-second load assertion, and the repository harness.
 
