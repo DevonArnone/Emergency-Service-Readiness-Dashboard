@@ -10,7 +10,7 @@ import FormDialog, { Field } from '@/components/FormDialog'
 import IncidentsWorkspace from '@/components/IncidentsWorkspace'
 import { useStationScope } from '@/components/ScopeContext'
 import UnitsWorkspace from '@/components/UnitsWorkspace'
-import { ErrorState, Notice, type NoticeValue } from '@/components/ui'
+import { ErrorState, WorkspacePending, Notice, type NoticeValue } from '@/components/ui'
 import { useOperationalHistory } from '@/hooks/useOperationalHistory'
 import { api, queryKeys } from '@/lib/api'
 import type { Unit } from '@/lib/schemas'
@@ -24,7 +24,7 @@ export default function OperationsPage() {
   const params = useSearchParams()
   const view: View = ['units', 'alerts', 'incidents', 'simulation'].includes(params.get('view') || '') ? params.get('view') as View : 'units'
   const { stationId } = useStationScope()
-  const [selectedUnitId, setSelectedUnitId] = useState(params.get('unit') || '')
+  const selectedUnitId = params.get('unit')
   const [unitDialog, setUnitDialog] = useState(false)
   const [assignmentDialog, setAssignmentDialog] = useState(false)
   const [incidentDialog, setIncidentDialog] = useState(false)
@@ -46,7 +46,6 @@ export default function OperationsPage() {
   const invalidateOperations = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['operations'] }),
-      queryClient.invalidateQueries({ queryKey: ['shell-operations'] }),
       queryClient.invalidateQueries({ queryKey: queryKeys.units }),
       queryClient.invalidateQueries({ queryKey: queryKeys.assignments }),
       queryClient.invalidateQueries({ queryKey: queryKeys.personnel }),
@@ -79,7 +78,7 @@ export default function OperationsPage() {
   })
   const createUnit = useMutation({
     mutationFn: api.createUnit,
-    onSuccess: async (unit) => { await succeed('Response unit added.'); setSelectedUnitId(unit.unit_id); setUnitDialog(false) },
+    onSuccess: async (unit) => { await succeed('Response unit added.'); selectUnit(unit.unit_id); setUnitDialog(false) },
   })
   const updateUnitStatus = useMutation({
     mutationFn: ({ id, value }: { id: string; value: Unit }) => api.updateUnit(id, value),
@@ -114,13 +113,12 @@ export default function OperationsPage() {
   const incidents = operations.data?.incidents || []
   const latestIncident = [...incidents].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
     .find((incident) => scopedUnits.some((unit) => unit.unit_id === (incident.unit_id || incident.assigned_unit_ids[0])))
-  const selectedUnit = scopedUnits.find((unit) => unit.unit_id === selectedUnitId)
-    || scopedUnits.find((unit) => unit.unit_id === (latestIncident?.unit_id || latestIncident?.assigned_unit_ids[0]))
+  const selectedUnit = selectedUnitId ? scopedUnits.find((unit) => unit.unit_id === selectedUnitId)
+    : scopedUnits.find((unit) => unit.unit_id === (latestIncident?.unit_id || latestIncident?.assigned_unit_ids[0]))
     || scopedUnits[0]
   const scopedAlerts = (alertRecords.data || operations.data?.alerts || []).filter((alert) => stationId === 'all' || alert.station_id === stationId)
 
   const selectUnit = (id: string, nextView: 'units' | 'simulation' = 'units') => {
-    setSelectedUnitId(id)
     simulation.reset()
     setActionError(null)
     const query = new URLSearchParams(params.toString())
@@ -167,8 +165,16 @@ export default function OperationsPage() {
     })
   }
 
+  const result = simulation.variables?.unitId === selectedUnit?.unit_id ? simulation.data : undefined
+  const title = { units: 'Units', incidents: 'Incidents', alerts: 'Alerts', simulation: 'Plans & Hazards' }[view]
+  const required = [operations, stations, ...(view === 'alerts' ? [alertRecords] : [unitDefinitions]), ...(view === 'units' ? [assignments, personnel] : [])]
+  const missing = required.find(query => !query.data)
+  if (missing) return <WorkspacePending title={title} description="Operational records in the current station scope." request={missing} />
+
   return (
     <>
+      {(view === 'units' || view === 'simulation') && selectedUnitId && !selectedUnit && <p role="status" className="ui-notice" data-tone="info">Requested unit unavailable in this scope. Choose another unit.</p>}
+      {history.error && (view === 'units' || view === 'incidents') && <ErrorState message={history.error.message} retry={() => queryClient.refetchQueries({ type: 'active', stale: true })} />}
       {(notice || operations.isError || (view === 'units' && (unitDefinitions.isError || assignments.isError))) && (
         <div className="ui-notice-region">
           <Notice notice={notice} onDismiss={() => setNotice(null)} />
@@ -188,7 +194,7 @@ export default function OperationsPage() {
       {view === 'units' && (
         <UnitsWorkspace snapshot={operations.data} stations={stations.data || []} definitions={unitDefinitions.data || []} assignments={assignments.data || []} personnel={personnel.data || []} history={history} scope={stationId}
           selectedUnit={selectedUnit} onSelectUnit={(id) => selectUnit(id)} onAddUnit={() => { createUnit.reset(); setUnitDialog(true) }} onAssign={() => { createAssignment.reset(); setAssignmentDialog(true) }}
-          onSimulate={(unitId) => simulation.mutate({ unitId })} simulation={simulation.data} simulating={simulation.isPending}
+          onSimulate={(unitId) => simulation.mutate({ unitId })} simulation={result} simulating={simulation.isPending}
           onSetStatus={(unit, status) => setPendingStatus({ unit, status })} updatingStatus={updateUnitStatus.isPending} actionError={actionError}
           loading={operations.isLoading || stations.isLoading || unitDefinitions.isLoading || assignments.isLoading} />
       )}
@@ -198,7 +204,7 @@ export default function OperationsPage() {
           onAcknowledge={(id) => acknowledge.mutate(id)} onResolve={(id) => resolveAlert.mutate(id)} />
       )}
       {view === 'simulation' && (
-        <ContingencyWorkbench units={units} definitions={unitDefinitions.data || []} selected={selectedUnit} result={simulation.data} busy={simulation.isPending} error={actionError?.message}
+        <ContingencyWorkbench units={units} definitions={unitDefinitions.data || []} key={`${stationId}:${selectedUnit?.unit_id}`} selected={selectedUnit} result={result} busy={simulation.isPending} error={actionError?.message}
           onSelect={(id) => selectUnit(id, 'simulation')} onRun={(unitId, personnelId) => simulation.mutate({ unitId, personnelId })} onReset={() => { simulation.reset(); setActionError(null) }} />
       )}
 

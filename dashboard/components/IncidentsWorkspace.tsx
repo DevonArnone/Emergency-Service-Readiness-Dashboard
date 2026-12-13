@@ -77,7 +77,7 @@ export default function IncidentsWorkspace({ snapshot, stations, definitions, hi
   const register = records.filter((incident) => (registerView === 'ALL' || (registerView === 'ACTIVE' ? incident.is_active : registerView === 'RECENT' ? !incident.is_active : incident.is_active && incident.status === registerView))
     && (!term || `${incidentRef(incident)} ${incident.title} ${incident.display_location || ''} ${incident.incident_type} ${incident.assigned_unit_ids.map(unitName).join(' ')}`.toLowerCase().includes(term)))
   const requestedId = params.get('incident')
-  const selected = records.find((incident) => incident.incident_id === requestedId) || active[0] || recent[0]
+  const selected = requestedId ? records.find((incident) => incident.incident_id === requestedId) : active[0] || recent[0]
 
   const committed = definitions.filter((unit) => unit.operational_status === 'DEPLOYED').length
   const down = definitions.filter((unit) => unit.operational_status === 'OUT_OF_SERVICE' || unit.operational_status === 'MAINTENANCE').length
@@ -102,6 +102,7 @@ export default function IncidentsWorkspace({ snapshot, stations, definitions, hi
   return (
     <div className="ui-page" data-view="incidents">
       <PageHeader title="Incidents" description="Active and recently closed incidents in the current scope. Select one to review and update its record." actions={<WriteButton variant="primary" onClick={onOpen} aria-label="Open incident"><Plus aria-hidden="true" />Open incident</WriteButton>} />
+      {requestedId && !selected && !loading && <p className="ui-notice" data-tone="info" role="status">Requested incident unavailable in this scope. Select another incident.</p>}
       <SummaryStrip label="Incident summary" items={[
         { label: 'Active incidents', value: snapshot ? active.length : '—', detail: `${count('ON_SCENE')} on scene · ${count('ENROUTE')} enroute · ${count('TRANSPORT')} transport · ${count('ACTIVE') + count('INVESTIGATING')} other` },
         { label: 'Units available', value: definitions.length ? available : '—', detail: `${committed} committed · ${down} out of service`, tone: down ? 'warn' : undefined },

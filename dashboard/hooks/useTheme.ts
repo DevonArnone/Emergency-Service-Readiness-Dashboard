@@ -5,7 +5,7 @@ import { useCallback, useLayoutEffect, useSyncExternalStore } from 'react'
 export type Theme = 'light' | 'dark'
 export const THEME_KEY = 'aegis-theme'
 
-/** Runs before first paint (inlined in the root layout). Dark is the default; a stored choice wins. */
+/** Runs before first paint (first in the document body). Dark is the default; a stored choice wins. */
 export const themeBootScript = `try{var t=localStorage.getItem('${THEME_KEY}');document.documentElement.dataset.theme=t==='light'?'light':'dark'}catch(e){document.documentElement.dataset.theme='dark'}`
 
 const listeners = new Set<() => void>()

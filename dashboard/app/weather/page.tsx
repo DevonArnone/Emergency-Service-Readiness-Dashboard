@@ -83,11 +83,12 @@ export default function WeatherPage() {
   const highlight = selected && parse(selected.start_time) != null && parse(selected.end_time) != null ? [parse(selected.start_time)!, parse(selected.end_time)!] as [number, number] : null
   const reportNote = data?.stale ? 'stale cached report' : data?.status === 'unavailable' ? 'unavailable' : 'current report'
 
+  const unknownAlerts = !data?.available || data.stale
   const conditions = data && (
-    <Panel title="This hour" description="NWS hourly forecast, not an observation" data-ui="conditions">
+    <Panel title={thisHour ? 'This hour' : periods[0]?.name || 'Forecast'} description={thisHour ? 'NWS hourly forecast' : 'NWS period forecast'} data-ui="conditions">
       <div className={styles.now}>
         <div>
-          <strong className="ui-num">{formatTemp(thisHour?.temperature ?? periods[0]?.temperature, thisHour?.temperature_unit ?? periods[0]?.temperature_unit)}</strong>
+          <strong className="ui-num">{formatTemp(thisHour ? thisHour.temperature : periods[0]?.temperature, thisHour?.temperature_unit ?? periods[0]?.temperature_unit)}</strong>
           <p>{thisHour?.short_forecast || periods[0]?.short_forecast || 'Forecast not reported'}</p>
         </div>
         <WindDial direction={thisHour?.wind_direction ?? data.wind.direction} size={88} />
@@ -102,7 +103,7 @@ export default function WeatherPage() {
   )
 
   const alertsPanel = data && (
-    <Panel title="Active alerts" description="Public weather alerts for the forecast area" action={<StatusBadge tone={data.active_alerts.length ? 'danger' : 'success'}>{data.active_alerts.length ? 'Review' : 'Clear'}</StatusBadge>} flush>
+    <Panel title="Active alerts" description="Public weather alerts for the forecast area" action={<StatusBadge tone={unknownAlerts ? 'warning' : data.active_alerts.length ? 'danger' : 'success'}>{unknownAlerts ? statusLabel : data.active_alerts.length ? 'Review' : 'Clear'}</StatusBadge>} flush>
       {data.active_alerts.length ? (
         <ul className={styles.hazards}>
           {data.active_alerts.map((alert, index) => {
@@ -123,7 +124,7 @@ export default function WeatherPage() {
             )
           })}
         </ul>
-      ) : <p className="ui-empty-inline">No active alerts were returned for the Fairfax County forecast area.</p>}
+      ) : <p className="ui-empty-inline">{unknownAlerts ? 'Current alerts unavailable. Check the official source.' : 'No active alerts were returned for the Fairfax County forecast area.'}</p>}
     </Panel>
   )
 
@@ -137,7 +138,7 @@ export default function WeatherPage() {
           <div className="ui-notice" data-tone={data.status === 'unavailable' ? 'danger' : 'info'} role="status"><AlertTriangle aria-hidden="true" /><span>{data.status === 'unavailable' ? 'The weather source is unavailable. No forecast readings are shown; use the official source below.' : `Showing a stale cached report from ${formatClock(sourceTime)}. Refresh, or confirm conditions with the official source.`}{data.message ? ` ${data.message}` : ''}</span></div>
         )}
         <SummaryStrip label="Current weather readings" items={[
-          { label: 'Active alerts', value: data.active_alerts.length, detail: data.active_alerts.length ? 'review below' : 'none returned', tone: data.active_alerts.length ? 'bad' : undefined },
+          { label: 'Active alerts', value: unknownAlerts ? '—' : data.active_alerts.length, detail: unknownAlerts ? 'current count unavailable' : data.active_alerts.length ? 'review below' : 'none returned', tone: data.active_alerts.length ? 'bad' : undefined },
           { label: 'Report state', value: statusLabel, detail: `as of ${formatClock(sourceTime)}`, tone: data.status === 'unavailable' ? 'bad' : data.stale ? 'warn' : undefined },
           { label: 'Next 24 hours', value: day.length ? `${Math.min(...day)}–${Math.max(...day)}°` : '—', detail: day.length ? 'forecast low to high' : `${periods.length} forecast periods` },
           { label: 'Current wind', value: data.wind.speed || '—', detail: data.wind.direction ? `from ${data.wind.direction}` : 'direction not reported' },

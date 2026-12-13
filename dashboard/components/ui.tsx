@@ -92,7 +92,7 @@ function Figure({ value }: { value: ReactNode }) {
   const [shown, setShown] = useState<number | null>(null)
   const played = useRef(false)
   useLayoutEffect(() => {
-    if (target === null || played.current) return
+    if (target === null || played.current) { setShown(null); return }
     played.current = true
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || target === 0) return
     setShown(0)
@@ -226,6 +226,23 @@ export function LoadingState({ rows = 5, label = 'Loading data' }: { rows?: numb
   )
 }
 
+type WorkspaceRequest = { error: Error | null; refetch: () => Promise<unknown> }
+
+export function WorkspacePending({ title, description, request }: {
+  title: string
+  description: string
+  request: WorkspaceRequest
+}) {
+  return (
+    <div className="ui-page">
+      <PageHeader title={title} description={description} />
+      {request.error
+        ? <ErrorState message={request.error.message} retry={() => void request.refetch()} />
+        : <LoadingState rows={8} label={`Loading ${title}`} />}
+    </div>
+  )
+}
+
 export type NoticeValue = { tone: 'success' | 'danger'; message: string } | null
 
 export function Notice({ notice, onDismiss }: { notice: NoticeValue; onDismiss: () => void }) {
@@ -268,6 +285,7 @@ const InspectorContext = createContext<{ drawer: boolean; dismiss?: () => void; 
  */
 export function Inspector({ label, open, onClose, recordKey, dismissible = false, closeLabel = 'Close details', children }: { label: string; open: boolean; onClose: () => void; recordKey?: string; dismissible?: boolean; closeLabel?: string; children: ReactNode }) {
   const docked = useDockedInspector()
+  const trigger = useRef<HTMLElement | null>(null)
   if (docked) {
     return (
       <InspectorContext.Provider value={{ drawer: false, dismiss: dismissible ? onClose : undefined, closeLabel }}>
@@ -282,7 +300,14 @@ export function Inspector({ label, open, onClose, recordKey, dismissible = false
       <Dialog.Portal>
         <Dialog.Overlay className="ui-overlay" />
         {/* Focus the drawer itself: focusing the close button would open its tooltip and swallow the first Escape. */}
-        <Dialog.Content className="ui-drawer" aria-describedby={undefined} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus() }}>
+        <Dialog.Content className="ui-drawer" aria-describedby={undefined} onCloseAutoFocus={(event) => {
+          if (trigger.current?.isConnected) {
+            event.preventDefault()
+            trigger.current.focus()
+          }
+        }} onOpenAutoFocus={(event) => {
+          trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          event.preventDefault(); (event.currentTarget as HTMLElement).focus() }}>
           <Dialog.Title className="sr-only">{label}</Dialog.Title>
           <InspectorContext.Provider value={{ drawer: true, closeLabel }}>
             <div className="ui-inspector">{children}</div>

@@ -5,6 +5,7 @@ const darkWorkspaces = [
   { path: '/', heading: 'Fairfax County readiness board', dataSelector: '#resource-posture tbody tr' },
   { path: '/readiness?view=incidents', heading: 'Incidents', dataSelector: '[data-ui="incident-row"], tbody tr' },
   { path: '/readiness', heading: 'Units', dataSelector: '[data-ui="unit-row"]' },
+  { path: '/weather', heading: 'Weather', dataSelector: '[data-ui="weather-map"] [data-ui="conditions"]' },
   { path: '/shifts', heading: 'Scheduling', dataSelector: '[data-ui="duty-row"]' },
   { path: '/certifications-management', heading: 'Credentials', dataSelector: 'tbody tr' },
   { path: '/analytics?view=overview&days=14', heading: 'Analytics', dataSelector: '.recharts-wrapper svg' },
@@ -19,7 +20,7 @@ test('theme toggle switches, persists across reloads, and is set before first pa
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   expect(await page.evaluate(() => localStorage.getItem('aegis-theme'))).toBe('light')
 
-  // The boot script runs in <head>, so the theme is already applied when the document becomes interactive.
+  // The boot script runs before the first visible element, so the theme is already applied when the document becomes interactive.
   await page.addInitScript(() => {
     document.addEventListener('readystatechange', () => {
       if (document.readyState === 'interactive') (window as typeof window & { earlyTheme?: string }).earlyTheme = document.documentElement.dataset.theme

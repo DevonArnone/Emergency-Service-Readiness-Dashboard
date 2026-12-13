@@ -11,6 +11,7 @@ import AppProviders from '@/components/AppProviders'
 import { themeBootScript } from '@/hooks/useTheme'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_ORIGIN || 'http://localhost:3000'),
   title: 'Aegis Command',
   description: 'Fire and rescue readiness coordination: staffing, apparatus, incidents, and credentials in one operating picture.',
 }
@@ -22,8 +23,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /></head>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
         <a className="skip-link" href="#main-content">Skip to workspace</a>
         <AppProviders>
           <Suspense fallback={<main id="main-content">{children}</main>}>

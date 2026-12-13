@@ -9,6 +9,7 @@ import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useStationScope } from '@/components/ScopeContext'
 import { Button, EmptyState, ErrorState, LoadingState, Meter, PageHeader, Panel, StatusBadge, TextLink } from '@/components/ui'
+import { stationCoverage } from '@/lib/coverage'
 import { api, queryKeys } from '@/lib/api'
 import { cn, formatDate, titleCase } from '@/lib/utils'
 import styles from './analytics.module.css'
@@ -52,7 +53,9 @@ function Analysis({ title, description, chart, findings, aside, evidenceLabel, e
 function AnalyticsWorkspace() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
-  const { stationId } = useStationScope()
+  const { stationId: savedStation, setStationId } = useStationScope()
+  const requestedScope = searchParams.get('scope')
+  const stationId = requestedScope || savedStation
   const tabParam = searchParams.get('view')
   const activeTab: AnalyticsTab = tabs.includes(tabParam as AnalyticsTab) ? tabParam as AnalyticsTab : 'overview'
   const periodParam = Number(searchParams.get('days'))
@@ -64,19 +67,22 @@ function AnalyticsWorkspace() {
 
   const operations = useQuery({ queryKey: queryKeys.operations(stationId), queryFn: () => api.operationsSnapshot(scopedStation) })
   const trends = useQuery({ queryKey: queryKeys.analytics.trends(days, scopedStation), queryFn: () => api.readinessTrends(days, scopedStation), enabled: activeTab === 'overview' || activeTab === 'readiness' })
-  const staffing = useQuery({ queryKey: queryKeys.analytics.staffing(scopedStation), queryFn: () => api.staffingGaps(scopedStation) })
-  const credentialRisk = useQuery({ queryKey: queryKeys.analytics.credentialRisk(days, scopedStation), queryFn: () => api.certificationRisk(days, scopedStation) })
+  const staffing = useQuery({ queryKey: queryKeys.analytics.staffing(scopedStation), queryFn: () => api.staffingGaps(scopedStation), enabled: activeTab === 'overview' || activeTab === 'staffing' })
+  const credentialRisk = useQuery({ queryKey: queryKeys.analytics.credentialRisk(days, scopedStation), queryFn: () => api.certificationRisk(days, scopedStation), enabled: activeTab === 'overview' || activeTab === 'credentials' })
   const liveShifts = useQuery({ queryKey: queryKeys.liveShifts, queryFn: () => api.liveShifts(), enabled: activeTab === 'coverage' })
+  const units = useQuery({ queryKey: queryKeys.units, queryFn: api.units, enabled: activeTab === 'coverage' && Boolean(scopedStation) })
   const stations = useQuery({ queryKey: queryKeys.stations, queryFn: api.stations })
 
   useEffect(() => {
-    const currentScope = searchParams.get('scope') || 'all'
-    if (currentScope === stationId) return
+    if (requestedScope && requestedScope !== savedStation) {
+      setStationId(requestedScope)
+      return
+    }
+    if (requestedScope || stationId === 'all') return
     const next = new URLSearchParams(searchParams.toString())
-    if (stationId === 'all') next.delete('scope')
-    else next.set('scope', stationId)
+    next.set('scope', stationId)
     window.history.replaceState(null, '', `${pathname}?${next}`)
-  }, [pathname, searchParams, stationId])
+  }, [pathname, searchParams, stationId, savedStation, requestedScope, setStationId])
 
   const updateFilters = (changes: { view?: AnalyticsTab; days?: number; compare?: boolean }) => {
     const next = new URLSearchParams(searchParams.toString())
@@ -116,7 +122,7 @@ function AnalyticsWorkspace() {
   const trendFloor = floorFor(trendData.map(row => Number(row.overall)))
   const stationFloor = floorFor(trendData.flatMap(row => stationKeys.map(key => Number(row[key] ?? 100))))
 
-  const coverageRows = (liveShifts.data || []).filter((shift) => !scopedStation || shift.station_id === scopedStation).map((shift) => ({
+  const coverageRows = stationCoverage(liveShifts.data || [], units.data || [], stationId).map((shift) => ({
     name: shortStation(shift.location),
     assigned: shift.assigned_count,
     clockedIn: shift.clocked_in_count,
@@ -152,25 +158,31 @@ function AnalyticsWorkspace() {
     URL.revokeObjectURL(url)
   }
 
-  const currentError = operations.error || trends.error || staffing.error || credentialRisk.error || liveShifts.error
+  const sources = activeTab === 'coverage' ? (scopedStation ? [units, liveShifts] : [liveShifts])
+    : activeTab === 'staffing' ? [staffing] : activeTab === 'credentials' ? [credentialRisk]
+    : activeTab === 'readiness' ? [operations, trends, stations] : [operations, trends, stations, staffing, credentialRisk]
+  const currentError = sources.find(source => source.error)?.error
+  const pending = sources.some(source => !source.data)
+  const exportRows = activeTab === 'coverage' ? coverageRows : activeTab === 'staffing' ? gaps : activeTab === 'credentials' ? risks : trendData
   const grid = <CartesianGrid stroke="var(--stage-rule)" vertical={false} />
 
   return (
     <div className="ui-page" data-view="analytics">
-      <PageHeader title="Analytics" description="One analysis at a time across readiness, staffing, credentials, and coverage, in the current station scope." actions={<Button onClick={exportCsv}><Download aria-hidden="true" />Export current view</Button>} />
+      <PageHeader title="Analytics" description="One analysis at a time across readiness, staffing, credentials, and coverage, in the current station scope." actions={<Button disabled={pending || !exportRows.length} onClick={exportCsv} title={!exportRows.length ? "No rows to export" : undefined}><Download aria-hidden="true" />Export current view</Button>} />
 
+      {!pending && !exportRows.length && <p className="ui-provenance" role="status">No rows to export in this view.</p>}
       <div className="ui-toolbar">
         <div className="ui-segmented" role="group" aria-label="Analysis window">
-          {periods.map((period) => <button key={period} type="button" aria-pressed={days === period} onClick={() => updateFilters({ days: period })}>{period} days</button>)}
+          {periods.map((period) => <button key={period} type="button" disabled={activeTab === 'staffing' || activeTab === 'coverage'} aria-pressed={days === period} onClick={() => updateFilters({ days: period })}>{period} days</button>)}
         </div>
-        <label className={styles.compare}><input type="checkbox" checked={compare} onChange={(event) => updateFilters({ compare: event.target.checked })} /><span>Compare baseline <small>period average</small></span></label>
+        {(activeTab === 'overview' || activeTab === 'readiness') && <label className={styles.compare}><input type="checkbox" checked={compare} onChange={(event) => updateFilters({ compare: event.target.checked })} /><span>Compare baseline <small>period average</small></span></label>}
         <span className="ui-toolbar-spacer" />
         <span className={styles.scope}>Scope <strong>{scopedStation ? shortStation(stations.data?.find((station) => station.station_id === scopedStation)?.name || scopedStation) : 'All stations'}</strong></span>
       </div>
 
-      {currentError && <ErrorState message={currentError.message} retry={() => { operations.refetch(); trends.refetch(); staffing.refetch(); credentialRisk.refetch(); liveShifts.refetch() }} />}
+      {currentError && <ErrorState message={currentError.message} retry={() => { sources.forEach(source => void source.refetch()) }} />}
 
-      <Tabs.Root value={activeTab} onValueChange={(value) => updateFilters({ view: value as AnalyticsTab })}>
+      {pending ? (currentError ? null : <LoadingState rows={8} label="Loading analysis" />) : <Tabs.Root value={activeTab} onValueChange={(value) => updateFilters({ view: value as AnalyticsTab })}>
         <Tabs.List className="ui-tabs" aria-label="Analytics views">
           <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
           <Tabs.Trigger value="readiness">Readiness</Tabs.Trigger>
@@ -181,9 +193,9 @@ function AnalyticsWorkspace() {
 
         <Tabs.Content value="overview" className="ui-tab-content">
           <Analysis title="Department readiness trend" description={`Overall readiness across the last ${days} days`} loading={trends.isLoading}
-            chart={<ResponsiveContainer width="100%" height="100%"><AreaChart data={trendData} margin={{ top: 22, right: 52, left: -12, bottom: 0 }}>{grid}<XAxis dataKey="displayDate" tick={axisTick} axisLine={false} tickLine={false} minTickGap={24} /><YAxis domain={[trendFloor, 100]} tick={axisTick} axisLine={false} tickLine={false} tickFormatter={(value) => `${value}%`} width={56} /><Tooltip contentStyle={tooltipStyle} /><defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--stage-cobalt)" stopOpacity={0.32} /><stop offset="100%" stopColor="var(--stage-cobalt)" stopOpacity={0} /></linearGradient></defs><ReferenceLine y={100} stroke="var(--stage-ok)" strokeDasharray="4 4" label={{ value: 'Target 100%', position: 'insideTopLeft', fill: 'var(--stage-ok)', fontSize: 12 }} />{trendData.length > 0 && <ReferenceDot x={String(trendData.at(-1)!.displayDate)} y={latestTrend} r={5} fill="var(--stage-ink)" stroke="var(--stage-cobalt)" strokeWidth={2} label={{ value: `${Math.round(summary?.overall_readiness_pct || latestTrend)}%`, position: 'right', fill: 'var(--stage-ink)', fontSize: 13, fontWeight: 600 }} />}<Area type="monotone" dataKey="overall" name="Readiness" stroke="var(--stage-cobalt)" fill="url(#trend-fill)" strokeWidth={2.5} baseValue={trendFloor} />{compare && <Line type="monotone" dataKey="baseline" name="Period average" stroke="var(--stage-ink-2)" strokeDasharray="5 5" dot={false} />}</AreaChart></ResponsiveContainer>}
+            chart={<ResponsiveContainer width="100%" height="100%"><AreaChart data={trendData} margin={{ top: 22, right: 52, left: -12, bottom: 0 }}>{grid}<XAxis dataKey="displayDate" tick={axisTick} axisLine={false} tickLine={false} minTickGap={24} /><YAxis domain={[trendFloor, 100]} tick={axisTick} axisLine={false} tickLine={false} tickFormatter={(value) => `${value}%`} width={56} /><Tooltip contentStyle={tooltipStyle} /><defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--stage-cobalt)" stopOpacity={0.32} /><stop offset="100%" stopColor="var(--stage-cobalt)" stopOpacity={0} /></linearGradient></defs><ReferenceLine y={100} stroke="var(--stage-ok)" strokeDasharray="4 4" label={{ value: 'Target 100%', position: 'insideTopLeft', fill: 'var(--stage-ok)', fontSize: 12 }} />{trendData.length > 0 && <ReferenceDot x={String(trendData.at(-1)!.displayDate)} y={latestTrend} r={5} fill="var(--stage-ink)" stroke="var(--stage-cobalt)" strokeWidth={2} label={{ value: `${Math.round(summary?.overall_readiness_pct ?? latestTrend)}%`, position: 'right', fill: 'var(--stage-ink)', fontSize: 13, fontWeight: 600 }} />}<Area type="monotone" dataKey="overall" name="Readiness" stroke="var(--stage-cobalt)" fill="url(#trend-fill)" strokeWidth={2.5} baseValue={trendFloor} />{compare && <Line type="monotone" dataKey="baseline" name="Period average" stroke="var(--stage-ink-2)" strokeDasharray="5 5" dot={false} />}</AreaChart></ResponsiveContainer>}
             findings={[
-              <>Current readiness is <strong>{Math.round(summary?.overall_readiness_pct || latestTrend)}%</strong>, {trendDelta >= 0 ? 'up' : 'down'} {Math.abs(trendDelta)} points over {trendData.length} days.</>,
+              <>Current readiness is <strong>{Math.round(summary?.overall_readiness_pct ?? latestTrend)}%</strong>, {trendDelta >= 0 ? 'up' : 'down'} {Math.abs(trendDelta)} points over {trendData.length} days.</>,
               <><strong>{summary?.ready_units ?? 0} of {summary?.total_units ?? 0}</strong> units are fully ready; {summary?.degraded_units ?? 0} degraded and {summary?.critical_units ?? 0} critical.</>,
               <><strong>{totalGap}</strong> personnel below unit minimums and <strong>{expiredRisk}</strong> expired credentials in the current snapshot.</>,
               <><strong>{(summary?.open_alerts || 0) + (summary?.active_incidents || 0)}</strong> open exceptions: {summary?.open_alerts ?? 0} alerts and {summary?.active_incidents ?? 0} active incidents.</>,
@@ -217,7 +229,7 @@ function AnalyticsWorkspace() {
                     {stationQualifications.slice(0, 4).map(row => <li key={`${row.personnel_id}:${row.cert}`}><Link className="ui-list-row" data-ui="evidence-link" href={`/personnel?person=${encodeURIComponent(row.personnel_id)}`}><span className="ui-list-main"><strong>{row.personnel_name}</strong><small>{row.cert}</small></span><StatusBadge tone={row.days_left < 0 ? 'danger' : 'warning'}>{row.days_left < 0 ? 'Expired' : `${row.days_left} days`}</StatusBadge></Link></li>)}
                   </ul>
                   {!stationExceptions.some(row => row.gap > 0) && !stationQualifications.length && <p className="ui-empty-inline" style={{ padding: '8px 0' }}>No staffing or credential exceptions returned for this station.</p>}
-                  <div className="ui-link-row" style={{ marginTop: 12 }}><TextLink href={`/analytics?view=readiness&scope=${encodeURIComponent(selectedStation?.station_id || 'all')}`}>Station trend</TextLink><TextLink href="/shifts">Duty coverage</TextLink><TextLink href="/readiness?view=simulation">Test contingency</TextLink></div>
+                  <div className="ui-link-row" style={{ marginTop: 12 }}><TextLink href={`/analytics?view=readiness&days=${days}&compare=${compare ? 1 : 0}&scope=${encodeURIComponent(selectedStation?.station_id || 'all')}`}>Station trend</TextLink><TextLink href="/shifts">Duty coverage</TextLink><TextLink href="/readiness?view=simulation">Test contingency</TextLink></div>
                 </div>
               </div>
             </Panel>
@@ -271,7 +283,7 @@ function AnalyticsWorkspace() {
             evidenceLabel="Coverage by shift"
             evidence={coverageRows.length ? <div className="ui-table-wrap" tabIndex={0} role="region" aria-label="Coverage by shift"><table className="ui-table"><thead><tr><th scope="col">Shift</th><th scope="col" className="ui-num">Clocked in</th><th scope="col" className="ui-num">Assigned</th><th scope="col" className="ui-num">Required</th><th scope="col" className="ui-num">Coverage</th><th scope="col">Status</th></tr></thead><tbody>{coverageRows.map((row) => <tr key={row.name}><th scope="row">{row.name}</th><td className="ui-num">{row.clockedIn}</td><td className="ui-num">{row.assigned}</td><td className="ui-num">{row.required}</td><td className="ui-num">{row.coverage}%</td><td><StatusBadge tone={row.coverage >= 100 ? 'success' : 'danger'}>{titleCase(row.status)}</StatusBadge></td></tr>)}</tbody></table></div> : <EmptyState title="No live shifts" description="There are no active shifts in this station scope." icon={Clock3} />} />
         </Tabs.Content>
-      </Tabs.Root>
+      </Tabs.Root>}
       <p className="ui-provenance">Trend window and credential horizon: {days} days. Station comparison describes current state; it does not predict coverage.</p>
     </div>
   )

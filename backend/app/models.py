@@ -416,6 +416,26 @@ class CommandBoard(BaseModel):
 
 # ── Simulation ────────────────────────────────────────────────────────────────
 
+class DemoSeedCounts(BaseModel):
+    organization: str
+    synthetic: bool
+    stations: int
+    battalions: int
+    units: int
+    minimum_staffing: int
+    personnel: int
+    assignments: int
+    readiness_gaps: int
+    alerts: int
+    incidents: int
+    active_incidents: int
+
+
+class DemoResetResponse(BaseModel):
+    status: str
+    seeded: DemoSeedCounts
+
+
 class SimulationRequest(BaseModel):
     unit_id: Optional[str] = None
     station_id: Optional[str] = None

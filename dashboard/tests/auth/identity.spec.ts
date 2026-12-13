@@ -37,3 +37,18 @@ for (const username of ['duty.officer', 'analyst']) {
     await expect(page.getByRole('button', { name: 'Sign in to command' })).toBeVisible()
   })
 }
+
+test('an expired session hides the dashboard and prompts for sign-in', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Sign in to command' }).click()
+  await page.getByLabel(/Username|Email/).fill('analyst')
+  await page.getByLabel('Password', { exact: true }).fill('aegis-local-only')
+  const token = page.waitForResponse(response => response.url().endsWith('/protocol/openid-connect/token') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+  const { expires_in } = await (await token).json()
+  await expect(page.getByText('Operations connected')).toBeVisible({ timeout: 20_000 })
+  await page.clock.fastForward((expires_in + 2) * 1000)
+  await expect(page.getByRole('button', { name: 'Sign in to command' })).toBeVisible()
+  await expect(page.locator('#resource-posture')).toHaveCount(0)
+})

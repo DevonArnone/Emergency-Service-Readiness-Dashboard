@@ -138,7 +138,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const themeAction = !term || /theme|dark|light|mode/.test(term)
   const openAlerts = snapshot.data?.alerts.filter((alert) => alert.state === 'OPEN') || []
-  const serviceLive = !snapshot.isError && streamState === 'live'
+  const alertsKnown = Boolean(snapshot.data) && !snapshot.isError
+  const serviceLive = alertsKnown && streamState === 'live'
   const connectionLabel = snapshot.isError ? 'Operations offline' : serviceLive ? 'Operations connected' : 'Operations syncing'
   const activeId = activeDestination(pathname, params)
   const currentPage = destinations.find((item) => item.id === activeId)
@@ -201,7 +202,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <button ref={mobileMenuTriggerRef} className={styles.menuTrigger} type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open navigation" aria-haspopup="dialog"><Menu aria-hidden="true" /></button>
         <label className={styles.scope}>
           <Building2 aria-hidden="true" /><span>Scope</span>
-          <select value={stationId} onChange={(event) => setStationId(event.target.value)} aria-label="Station scope">
+          <select value={stationId} onChange={(event) => {
+            const next = event.target.value
+            if (pathname === '/analytics') {
+              const query = new URLSearchParams(params.toString())
+              if (next === 'all') query.delete('scope')
+              else query.set('scope', next)
+              window.history.replaceState(null, '', `${pathname}?${query}`)
+            }
+            setStationId(next)
+          }} aria-label="Station scope">
             <option value="all">All stations</option>
             {stations.data?.map((station) => <option key={station.station_id} value={station.station_id}>{stationShort(station.name)}</option>)}
           </select>
@@ -215,7 +225,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <button type="button" className={styles.searchTrigger} aria-label="Search unit, station, incident, location" onClick={() => setCommandOpen(true)}><Search aria-hidden="true" /><span>Search unit, station, incident</span><kbd>⌘K</kbd></button>
         <button type="button" className={cn(styles.iconTrigger, styles.themeTrigger)} data-ui="theme-toggle" aria-label={themeLabel} title={themeLabel} onClick={toggleTheme}>{theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</button>
         <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild><button className={styles.iconTrigger} aria-label={`${openAlerts.length} open alerts`}><Bell aria-hidden="true" />{openAlerts.length > 0 && <span>{openAlerts.length > 99 ? '99+' : openAlerts.length}</span>}</button></DropdownMenu.Trigger>
+          <DropdownMenu.Trigger asChild><button className={styles.iconTrigger} disabled={!alertsKnown} aria-label={alertsKnown ? `${openAlerts.length} open alerts` : 'Alert count unavailable'}><Bell aria-hidden="true" />{openAlerts.length > 0 && <span>{openAlerts.length > 99 ? '99+' : openAlerts.length}</span>}</button></DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content className={cn('ui-menu', styles.alertMenu)} align="end" sideOffset={8}>
               <div className={styles.alertMenuHead}><div><strong>Open alerts</strong><span>{openAlerts.length} requiring review</span></div><StatusBadge tone={openAlerts.length ? 'danger' : 'success'}>{openAlerts.length ? 'Action needed' : 'Clear'}</StatusBadge></div>
@@ -256,7 +266,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {(snapshot.isError || streamState === 'offline' || streamState === 'reconnecting') && (
           <div className={styles.connectionNotice} role="status">
             <Activity aria-hidden="true" />
-            <span>Live updates interrupted. Showing the last available data; reconnecting automatically.</span>
+            <span>{snapshot.data ? 'Live updates interrupted. Showing the last available data.' : 'Waiting for operational data.'}</span>
             <button type="button" onClick={() => void queryClient.invalidateQueries()}>Refresh data</button>
           </div>
         )}

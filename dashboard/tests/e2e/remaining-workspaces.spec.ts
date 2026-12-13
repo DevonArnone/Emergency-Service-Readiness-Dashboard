@@ -125,6 +125,8 @@ test('weather handles selection, missing readings, stale and unavailable reports
   await page.reload()
   await expect(page.getByText('Temperature readings unavailable.', { exact: false })).toBeVisible()
   await expect(page.locator('[data-ui="forecast-periods"] button')).toHaveCount(0)
+  await expect(page.getByText('Clear', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/Current alerts unavailable/)).toBeVisible()
 })
 
 test('administration separates overview, roles, system status, audit log, and maintenance', async ({ page }) => {
@@ -151,7 +153,7 @@ test('workspaces fit all target widths and preserve accessible controls', async 
   for (const path of routes) {
     await page.goto(path, { waitUntil: 'networkidle' })
     await expect(page.locator('h1')).toBeVisible()
-    for (const width of [1920, 1600, 1536, 1440, 1280, 768, 390, 320]) {
+    for (const width of [1920, 1600, 1536, 1440, 1280, 1279, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 1024 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} at ${width}`).toBeLessThanOrEqual(0)
     }

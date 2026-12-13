@@ -6,7 +6,7 @@ import { ArcLayer, ColumnLayer, PolygonLayer, ScatterplotLayer, TextLayer } from
 import { Delaunay } from 'd3-delaunay'
 import { Box, Compass, Crosshair, Expand, Layers as LayersIcon, Minus, Plus } from 'lucide-react'
 import { AttributionControl, Map as MapLibreMap, Marker, ScaleControl } from 'maplibre-gl'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CONDITION_LABEL, INCIDENT_TYPE_LABEL, LAYER_LABEL, LAYER_NOTE, stationNumber, stationRows, type MapLayer, type StationRow } from '@/lib/map/stations'
 import { configureWorker, tokenColor, webglAvailable, type RGBA } from '@/lib/map/engine'
 import { BASEMAP_SOURCE, buildStyle, countyBounds, readPalette, type CountyCollection } from '@/lib/map/style'
@@ -69,14 +69,16 @@ export default function GeoMap({ title, stations, units, incidents, scope, mode 
   const [county, setCounty] = useState<CountyCollection | null>(null)
   const [layersOpen, setLayersOpen] = useState(layersOpenDefault)
   // Follow the docked layout as the viewport changes: open beside docked panels, closed on narrow screens.
-  useEffect(() => { setLayersOpen(layersOpenDefault) }, [layersOpenDefault])
+  useLayoutEffect(() => { setLayersOpen(layersOpenDefault) }, [layersOpenDefault])
+  const selection = useRef(selectedStationId || selectedIncidentId)
+  useLayoutEffect(() => { selection.current = selectedStationId || selectedIncidentId }, [selectedStationId, selectedIncidentId])
   const framing = useRef({ insetRight, layersOpen })
-  useEffect(() => { framing.current = { insetRight, layersOpen } }, [insetRight, layersOpen])
+  useLayoutEffect(() => { framing.current = { insetRight, layersOpen } }, [insetRight, layersOpen])
   const padding = () => ({ top: 28, bottom: 28, left: framing.current.layersOpen ? 236 : 28, right: 64 + framing.current.insetRight })
 
   useEffect(() => { handlers.current = { onStationSelect, onIncidentSelect } }, [onStationSelect, onIncidentSelect])
 
-  const rows = useMemo(() => stationRows(stations, units), [stations, units])
+  const rows = useMemo(() => stationRows(scope === 'all' ? stations : stations.filter(station => station.station_id === scope), units), [stations, units, scope])
   const stationByUnit = useMemo(() => new Map(stations.flatMap((station) => station.unit_ids.map((id) => [id, station] as const))), [stations])
   const activeIncidents = useMemo(() => incidents.filter((incident) => incident.is_active), [incidents])
 
@@ -140,7 +142,21 @@ export default function GeoMap({ title, stations, units, incidents, scope, mode 
       })
       map.on('webglcontextlost', () => onUnavailable?.())
     }).catch(() => onUnavailable?.())
-    const observer = new ResizeObserver(() => mapRef.current?.resize())
+    // Resizing the canvas alone leaves the desktop camera and dock padding on mobile.
+    let width = container.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (!map || !countyRef.current || !container.clientWidth) return
+      map.resize()
+      if (width === container.clientWidth) return
+      width = container.clientWidth
+      map.stop()
+      if (selection.current) {
+        map.setPadding(padding())
+      } else {
+        map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 })
+        map.fitBounds(countyBounds(countyRef.current), { padding: padding(), duration: 0, bearing: map.getBearing() })
+      }
+    })
     observer.observe(container)
     const markersForStations = stationMarkers.current
     const markersForIncidents = incidentMarkers.current

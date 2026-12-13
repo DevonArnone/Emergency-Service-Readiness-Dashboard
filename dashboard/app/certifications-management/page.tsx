@@ -8,7 +8,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import ConfirmAction from '@/components/ConfirmAction'
 import FormDialog, { Field } from '@/components/FormDialog'
 import { useStationScope } from '@/components/ScopeContext'
-import { EmptyState, ErrorState, Inspector, InspectorBody, InspectorFooter, InspectorHeader, LoadingState, Notice, PageHeader, Pagination, Panel, SearchInput, StatusBadge, SummaryStrip, WriteButton, type NoticeValue, type StatusTone } from '@/components/ui'
+import { EmptyState, ErrorState, Inspector, InspectorBody, InspectorFooter, InspectorHeader, LoadingState, WorkspacePending, Notice, PageHeader, Pagination, Panel, SearchInput, StatusBadge, SummaryStrip, WriteButton, type NoticeValue, type StatusTone } from '@/components/ui'
 import { usePagination } from '@/hooks/usePagination'
 import { api, queryKeys } from '@/lib/api'
 import type { Certification, RenewalTask } from '@/lib/schemas'
@@ -125,6 +125,8 @@ export default function CredentialsPage() {
     })
   }
 
+  const missing = [people, certifications, renewals, units].find(query => !query.data)
+  if (missing) return <WorkspacePending title="Credentials" description="Qualifications and renewal tasks" request={missing} />
   return (
     <div className="ui-page" data-view="credentials">
       <PageHeader title="Credentials" description="Work the renewal queue in order of exposure, and maintain credential definitions and unit requirements." actions={<WriteButton variant="primary" onClick={() => { saveCertification.reset(); setEditingCert('new') }}><Plus aria-hidden="true" />Add credential</WriteButton>} />

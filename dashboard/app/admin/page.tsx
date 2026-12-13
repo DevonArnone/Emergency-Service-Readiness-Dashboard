@@ -36,7 +36,7 @@ const PERMISSIONS: Permission[] = [
 export default function AdminPage() {
   const queryClient = useQueryClient()
   const access = useAccess()
-  const operations = useQuery({ queryKey: ['admin', 'operations-health'], queryFn: () => api.operationsSnapshot() })
+  const operations = useQuery({ queryKey: queryKeys.operations(), queryFn: () => api.operationsSnapshot() })
   const audit = useQuery({ queryKey: ['admin', 'recent-audit'], queryFn: () => api.auditEvents(60) })
   const stations = useQuery({ queryKey: queryKeys.stations, queryFn: api.stations })
   const [section, setSection] = useState('overview')
@@ -73,8 +73,8 @@ export default function AdminPage() {
         <SummaryStrip label="Administration status" items={[
           { label: 'Signed in as', value: identity, detail: session?.email || primaryRole },
           { label: 'Role', value: primaryRole, detail: session?.can_write ? 'can edit records' : 'read only' },
-          { label: 'System status', value: checking && !healthy ? 'Checking' : `${healthy} / ${checks.length}`, detail: healthy === checks.length ? 'all services responding' : 'services need attention', tone: checking && !healthy ? undefined : healthy === checks.length ? 'ok' : 'bad' },
-          { label: 'Audit events', value: events.length, detail: events[0] ? `latest ${formatRelativeTime(events[0].created_at)}` : 'none recorded' },
+          { label: 'System status', value: checking ? 'Checking' : `${healthy} / ${checks.length}`, detail: checking ? 'waiting for responses' : healthy === checks.length ? 'all services responding' : 'services need attention', tone: checking ? undefined : healthy === checks.length ? 'ok' : 'bad' },
+          { label: 'Audit events', value: audit.data ? events.length : '—', detail: audit.isPending ? 'checking audit log' : audit.isError ? 'audit log unavailable' : events[0] ? `latest ${formatRelativeTime(events[0].created_at)}` : 'none recorded' },
         ]} />
 
         <Tabs.Root value={section} onValueChange={setSection}>
@@ -185,8 +185,8 @@ export default function AdminPage() {
       <ConfirmDialog open={resetOpen} onOpenChange={setResetOpen} title="Restore baseline data?" description="All operational records are replaced with the baseline dataset." detail="Changes made since the last restore will be permanently removed. This cannot be undone." confirmLabel="Restore baseline data" guarded={false} onConfirm={async () => {
         const result = await api.resetDemo()
         await queryClient.invalidateQueries()
-        const count = Object.values(result.seeded).reduce((total, value) => total + value, 0)
-        setFeedback({ tone: 'success', message: `Baseline restored. ${count.toLocaleString()} records loaded.` })
+        const { personnel, units, stations } = result.seeded
+        setFeedback({ tone: 'success', message: `Baseline restored. ${personnel.toLocaleString()} personnel and ${units} units across ${stations} stations.` })
       }} />
     </div>
   )

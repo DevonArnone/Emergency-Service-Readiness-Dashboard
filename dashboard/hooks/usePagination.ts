@@ -2,10 +2,10 @@
 
 import { useState } from 'react'
 
-export function usePagination<T>(items: T[], resetKey: string, pageSize = 25) {
+export function usePagination<T>(items: T[], resetKey: string, pageSize = 25, selectedIndex = -1) {
   const [position, setPosition] = useState({ key: resetKey, page: 0 })
   const pages = Math.max(1, Math.ceil(items.length / pageSize))
-  const page = position.key === resetKey ? Math.min(position.page, pages - 1) : 0
+  const page = selectedIndex >= 0 ? Math.floor(selectedIndex / pageSize) : position.key === resetKey ? Math.min(position.page, pages - 1) : 0
   return {
     rows: items.slice(page * pageSize, (page + 1) * pageSize),
     total: items.length,

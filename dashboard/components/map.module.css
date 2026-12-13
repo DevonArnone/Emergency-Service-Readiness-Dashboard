@@ -159,3 +159,8 @@ button.geoIncident { cursor: pointer; }
 .geo :global(.deck-tooltip) { z-index: 7; }
 .geo .tools { right: calc(12px + var(--map-inset-right, 0px)); z-index: 5; transition: right 240ms var(--ease-out); }
 .geo :global(.maplibregl-ctrl-bottom-right) { right: var(--map-inset-right, 0px); }
+
+/* Reserve the same inspector space when WebGL falls back to the local map. */
+.canvas[data-docked] { aspect-ratio: auto; min-height: 360px; }
+.canvas[data-docked] .svg { width: calc(100% - 404px); }
+.canvas[data-docked] .tools { right: 404px; }

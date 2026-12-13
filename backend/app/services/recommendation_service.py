@@ -20,7 +20,7 @@ def _rec_id() -> str:
 class RecommendationService:
 
     @staticmethod
-    def generate_recommendations() -> List[ReadinessRecommendation]:
+    def generate_recommendations(readiness: list[dict] | None = None) -> List[ReadinessRecommendation]:
         now = datetime.now(timezone.utc)
         recs: List[ReadinessRecommendation] = []
         units = dict(units_store.items())
@@ -43,7 +43,9 @@ class RecommendationService:
             if person.current_unit_id:
                 personnel_by_unit.setdefault(person.current_unit_id, []).append(person)
 
-        for status in ReadinessService.check_all_units():
+        if readiness is None:
+            readiness = ReadinessService.check_all_units()
+        for status in readiness:
             unit_id = status["unit_id"]
             unit_record = units.get(unit_id)
             if unit_record is None:

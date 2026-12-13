@@ -8,8 +8,9 @@ import ConfirmAction from '@/components/ConfirmAction'
 import { useTimeCrosshair } from '@/components/useTimeCrosshair'
 import FormDialog, { Field } from '@/components/FormDialog'
 import { useStationScope } from '@/components/ScopeContext'
-import { Button, EmptyState, ErrorState, InlineError, Inspector, InspectorBody, InspectorFooter, InspectorHeader, LoadingState, Notice, PageHeader, Pagination, Panel, SearchInput, Section, StatusBadge, SummaryStrip, WriteButton, type NoticeValue } from '@/components/ui'
+import { Button, EmptyState, ErrorState, InlineError, Inspector, InspectorBody, InspectorFooter, InspectorHeader, LoadingState, WorkspacePending, Notice, PageHeader, Pagination, Panel, SearchInput, Section, StatusBadge, SummaryStrip, WriteButton, type NoticeValue } from '@/components/ui'
 import { usePagination } from '@/hooks/usePagination'
+import { stationCoverage } from '@/lib/coverage'
 import { api, queryKeys } from '@/lib/api'
 import type { LiveShift, Shift } from '@/lib/schemas'
 import { cn, formatDate, formatRelativeTime, ratioTone, titleCase } from '@/lib/utils'
@@ -84,27 +85,29 @@ export default function SchedulingPage() {
   const dayStart = new Date(`${selectedDate}T00:00:00`).getTime()
   const dayEndDate = new Date(`${selectedDate}T00:00:00`); dayEndDate.setDate(dayEndDate.getDate() + 1)
   const dayLength = dayEndDate.getTime() - dayStart
+  const coverage = useMemo(() => stationCoverage(liveShifts.data || [], units.data || [], stationId), [liveShifts.data, units.data, stationId])
   const filteredShifts = useMemo(() => (shifts.data || []).filter((shift) => {
     const start = new Date(`${selectedDate}T00:00:00`)
     const end = new Date(start); end.setDate(end.getDate() + 1)
     const dateMatches = new Date(shift.start_time) < end && new Date(shift.end_time) > start
-    const scopeMatches = stationId === 'all' || shift.station_id === stationId
+    const scopeMatches = stationId === 'all' || shift.station_id === stationId || coverage.some(row => row.shift_id === shift.shift_id)
     const searchMatches = shift.location.toLowerCase().includes(search.toLowerCase())
     return dateMatches && scopeMatches && searchMatches
-  }), [shifts.data, selectedDate, stationId, search])
+  }), [shifts.data, selectedDate, stationId, search, coverage])
   const selected = filteredShifts.find((shift) => shift.shift_id === selectedId) || filteredShifts[0]
-  const liveSelected = liveShifts.data?.find((shift) => shift.shift_id === selected?.shift_id)
-  const scopedLive = liveShifts.data?.filter((shift) => shift.status !== 'CANCELLED' && filteredShifts.some(row => row.shift_id === shift.shift_id)) || []
+  const liveSelected = coverage.find((shift) => shift.shift_id === selected?.shift_id)
+  const scopedLive = coverage.filter(shift => filteredShifts.some(row => row.shift_id === shift.shift_id && row.status !== 'CANCELLED'))
   const required = scopedLive.reduce((sum, shift) => sum + shift.required_headcount, 0)
   const clocked = scopedLive.reduce((sum, shift) => sum + shift.clocked_in_count, 0)
   const gaps = scopedLive.filter((shift) => shift.clocked_in_count < shift.required_headcount).length
+  const parentRoster = liveShifts.data?.find(shift => shift.shift_id === selected?.shift_id)?.assigned_personnel
   const rosterPage = usePagination(liveSelected?.assigned_personnel || [], selected?.shift_id || 'none', 20)
   const shiftActivity = activity.data?.filter((event) => event.entity_type === 'shift' && (!selected || event.entity_id === selected.shift_id)).slice(0, 10) || []
   const unitList = units.data || []
 
   // A countywide shift can contain many apparatus. Its rows are actual roster groups, not invented station shifts.
   const dutyRows = filteredShifts.flatMap<DutyRow>(shift => {
-    const attendance = liveShifts.data?.find(item => item.shift_id === shift.shift_id)
+    const attendance = coverage.find(item => item.shift_id === shift.shift_id)
     const groups = new Map<string, LiveShift['assigned_personnel']>()
     attendance?.assigned_personnel.forEach(person => groups.set(person.unit_id, [...(groups.get(person.unit_id) || []), person]))
     if (!groups.size) return [{ shift, id: shift.shift_id, label: shift.location, present: attendance?.clocked_in_count, assigned: attendance?.assigned_count, required: shift.required_headcount }]
@@ -144,6 +147,9 @@ export default function SchedulingPage() {
     assignPerson.mutate({ shiftId: selected.shift_id, personnelId: String(data.get('personnel_id')) })
   }
 
+  const missing = [shifts, liveShifts, units].find(query => !query.data)
+  if (missing) return <WorkspacePending title="Scheduling" description="Shift coverage and attendance" request={missing} />
+
   return (
     <div className="ui-page" data-view="scheduling">
       <PageHeader title="Scheduling" description="Plan coverage for a day, staff each shift, and track clock events against required headcount." actions={<WriteButton variant="primary" onClick={() => { createShift.reset(); setShiftDialog(true) }}><Plus aria-hidden="true" />Create shift</WriteButton>} />
@@ -163,7 +169,7 @@ export default function SchedulingPage() {
       <SummaryStrip label="Coverage summary" items={[
         { label: 'Roster attendance', value: required ? `${Math.round((clocked / required) * 100)}%` : '—', detail: `${clocked} clocked in · ${required} required`, tone: required ? ratioTone(clocked / required * 100) : undefined },
         { label: 'Shifts in view', value: scopedLive.length, detail: 'selected date and scope' },
-        { label: 'Staffing gaps', value: gaps, detail: 'shifts below minimum', tone: gaps ? 'bad' : undefined },
+        { label: 'Staffing gaps', value: gaps, detail: gaps === 1 ? 'shift below minimum' : 'shifts below minimum', tone: gaps ? 'bad' : undefined },
         { label: 'Scheduled roster', value: scopedLive.reduce((sum, shift) => sum + shift.assigned_count, 0), detail: 'personnel linked to live shifts' },
       ]} />
 
@@ -217,9 +223,9 @@ export default function SchedulingPage() {
               {shifts.isLoading ? <LoadingState rows={3} /> : (
                 <ul className="ui-list">
                   {filteredShifts.map((shift) => {
-                    const live = liveShifts.data?.find((item) => item.shift_id === shift.shift_id)
-                    const coverage = live ? Math.min(100, Math.round((live.clocked_in_count / shift.required_headcount) * 100)) : 0
-                    return <li key={shift.shift_id}><button type="button" className="ui-list-row" data-ui="shift-row" aria-pressed={selected?.shift_id === shift.shift_id} onClick={() => select(shift.shift_id)}><span className="ui-mono" style={{ fontSize: '0.875rem' }}>{formatDate(shift.start_time, 'HH:mm')}</span><span className="ui-list-main"><strong>{shift.location}</strong><small>{live ? `${live.clocked_in_count}/${shift.required_headcount} clocked in` : `${shift.required_headcount} required`} · {titleCase(shift.status)}</small></span><StatusBadge tone={shiftTone(live?.status || shift.status)}>{live ? `${coverage}%` : titleCase(shift.status)}</StatusBadge></button></li>
+                    const live = coverage.find((item) => item.shift_id === shift.shift_id)
+                    const percentage = live ? Math.min(100, Math.round((live.clocked_in_count / live.required_headcount) * 100)) : 0
+                    return <li key={shift.shift_id}><button type="button" className="ui-list-row" data-ui="shift-row" aria-pressed={selected?.shift_id === shift.shift_id} onClick={() => select(shift.shift_id)}><span className="ui-mono" style={{ fontSize: '0.875rem' }}>{formatDate(shift.start_time, 'HH:mm')}</span><span className="ui-list-main"><strong>{shift.location}</strong><small>{live ? `${live.clocked_in_count}/${live.required_headcount} clocked in` : `${shift.required_headcount} required`} · {titleCase(shift.status)}</small></span><StatusBadge tone={shiftTone(live?.status || shift.status)}>{live ? `${percentage}%` : titleCase(shift.status)}</StatusBadge></button></li>
                   })}
                 </ul>
               )}
@@ -241,7 +247,7 @@ export default function SchedulingPage() {
               <dl className="ui-facts">
                 <div><dt>Clocked in</dt><dd className="ui-num">{liveSelected?.clocked_in_count ?? 0}</dd></div>
                 <div><dt>Assigned</dt><dd className="ui-num">{liveSelected?.assigned_count ?? 0}</dd></div>
-                <div><dt>Required</dt><dd className="ui-num">{selected.required_headcount}</dd></div>
+                <div><dt>Required</dt><dd className="ui-num">{liveSelected?.required_headcount ?? selected.required_headcount}</dd></div>
               </dl>
               <Section title="Apparatus coverage" meta="attendance against unit minimums">
                 <div className={cn('ui-table-wrap', styles.ledger)} tabIndex={0} role="region" aria-label="Apparatus coverage ledger">
@@ -276,7 +282,7 @@ export default function SchedulingPage() {
             <InspectorFooter>
               <div className="ui-inspector-actions">
                 <WriteButton variant="primary" onClick={() => { assignPerson.reset(); setRosterDialog(true) }} disabled={selected.status === 'CANCELLED'}><UserPlus aria-hidden="true" />Add to roster</WriteButton>
-                <ConfirmAction title="Cancel this shift?" description={`${selected.location}: linked roster assignments will be cancelled and clocked-in personnel released.`} onConfirm={() => cancelShift.mutateAsync(selected.shift_id)} disabled={selected.status === 'CANCELLED'}><XCircle aria-hidden="true" />Cancel shift</ConfirmAction>
+                <ConfirmAction title="Cancel this shift?" description={`${selected.location}: all assignments for the entire shift across all included stations will be cancelled and clocked-in personnel released.`} onConfirm={() => cancelShift.mutateAsync(selected.shift_id)} disabled={selected.status === 'CANCELLED'}><XCircle aria-hidden="true" />Cancel shift</ConfirmAction>
               </div>
             </InspectorFooter>
           </> : <EmptyState title="Select a shift" description="Choose a row on the duty timeline to review its coverage and roster." />}
@@ -294,7 +300,7 @@ export default function SchedulingPage() {
         <Field label="Shift notes"><textarea className="ui-input" name="notes" /></Field>
       </FormDialog>
       <FormDialog open={rosterDialog} onOpenChange={setRosterDialog} title={`Add to ${selected?.location || 'shift'}`} description="The service validates active personnel, unit availability, and assignment overlap." submitLabel="Add to roster" submitting={assignPerson.isPending} error={assignPerson.error?.message} onSubmit={submitRoster}>
-        <Field label="Personnel"><select className="ui-select" name="personnel_id" required><option value="">Select available personnel</option>{personnel.data?.filter((person) => !liveSelected?.assigned_personnel.some((assigned) => assigned.personnel_id === person.personnel_id)).map((person) => <option key={person.personnel_id} value={person.personnel_id}>{person.name} · {titleCase(person.availability_status)}</option>)}</select></Field>
+        <Field label="Personnel"><select className="ui-select" name="personnel_id" required><option value="">Select available personnel</option>{personnel.data?.filter((person) => !parentRoster?.some((assigned) => assigned.personnel_id === person.personnel_id)).map((person) => <option key={person.personnel_id} value={person.personnel_id}>{person.name} · {titleCase(person.availability_status)}</option>)}</select></Field>
       </FormDialog>
     </div>
   )

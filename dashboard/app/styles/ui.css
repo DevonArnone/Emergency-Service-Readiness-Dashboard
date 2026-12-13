@@ -281,6 +281,7 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--cobalt);
 .ui-empty-action { margin-top: 12px; }
 .ui-empty-inline { padding: 14px 16px; color: var(--ink-2); font-size: 0.875rem; }
 .ui-stage .ui-empty-inline { color: var(--stage-ink-2); }
+.ui-stage .ui-panel .ui-empty-inline { color: var(--ink-2); }
 
 .ui-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--bad-rule); border-radius: var(--radius-panel); background: var(--bad-soft); color: var(--bad); }
 .ui-error > svg { width: 20px; height: 20px; }
@@ -288,7 +289,7 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--cobalt);
 .ui-error strong { display: block; font-size: 0.9375rem; }
 .ui-error p { color: var(--bad-ink); font-size: 0.875rem; }
 
-.ui-notice { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--ok-rule); border-radius: var(--radius-panel); background: var(--ok-soft); color: var(--ok-ink); font-size: 0.875rem; }
+.ui-notice { overflow-wrap: anywhere; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--ok-rule); border-radius: var(--radius-panel); background: var(--ok-soft); color: var(--ok-ink); font-size: 0.875rem; }
 .ui-notice[data-tone='danger'] { border-color: var(--bad-rule); background: var(--bad-soft); color: var(--bad-ink); }
 .ui-notice[data-tone='info'] { border-color: var(--cobalt-rule); background: var(--cobalt-soft); color: var(--cobalt-ink); }
 .ui-notice svg { width: 16px; height: 16px; }
@@ -326,7 +327,7 @@ input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--cobalt);
   .ui-page-header h1 { font-size: 1.5rem; }
   .ui-button, .ui-input, .ui-select, .ui-search input, .ui-disclosure > summary, .ui-stage select, .ui-stage .ui-stage-button { min-height: 44px; }
   .ui-icon-button { width: 44px; height: 44px; }
-  .ui-segmented button { min-height: 40px; }
+  .ui-segmented button, .ui-row-button { min-height: 44px; }
   .ui-tabs button { min-height: 46px; }
   .ui-search { max-width: none; flex-basis: 100%; }
   .ui-table-wrap > .ui-table { min-width: 560px; }
