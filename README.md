@@ -1,10 +1,10 @@
 # Aegis Command
 
-[![A 30-second tour: the live county overview, a push in on the map, the tilt into 3D readiness columns, a fly-in to Station 29 with its distance ring and response link, the 24-hour activity scrubber, one incident across the register, map, and relationship graph, unit deployment history, and command search](pictures/aegis-tour.webp)](pictures/aegis-tour.webm)
+[![A 25-second film. Fairfax County at night, its 39 stations rising as readiness columns. A structure fire opens in Chantilly and three companies leave Station 15 for it. Attention moves across the county to Station 44, where ambulance A444 is one crew member short; the camera lands on the live map, and the duty officer assigns a qualified crew member through the real assignment dialog. The roster reads two of two, the change shows in the deployment history, and the station turns from amber to green.](pictures/aegis-film.webp)](pictures/aegis-film.mp4)
 
 A readiness coordination tool for a county fire and rescue department: who is on duty, which apparatus can respond, what is open, and what needs attention. FastAPI and PostgreSQL behind a Next.js interface, with an outbox-to-Kafka event pipeline, Redis fan-out to WebSockets, and OIDC roles.
 
-The tour is a recording of the running application against the seeded synthetic data ([1080p WebM](pictures/aegis-tour.webm)). `node dashboard/scripts/record-tour.mjs` regenerates both files from a running dashboard, and `node dashboard/scripts/capture-readme.mjs` regenerates the screenshots below.
+The film follows one moment rather than every feature: a fire pulls three companies out of Station 15, and the duty officer closes a staffing gap across the county while that fire is still being worked. The county, the stations and the camera move are rendered in Blender from the committed county GIS; at the cut, the Blender camera lands exactly on the live application's map, and every interface frame after that is a capture of the running app against the seeded synthetic data, including the crew assignment, which the capture performs for real ([1080p MP4](pictures/aegis-film.mp4)). [`film/`](film/README.md) explains how it is built and how to rebuild it, and `node dashboard/scripts/capture-readme.mjs` regenerates the screenshots below.
 
 ## Contents
 

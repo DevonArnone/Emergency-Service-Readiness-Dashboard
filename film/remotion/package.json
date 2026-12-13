@@ -1,0 +1,22 @@
+{
+  "name": "aegis-film",
+  "private": true,
+  "description": "The README film: Blender plates and real UI captures composed in Remotion.",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render AegisFilm ../out/aegis-film-master.mp4",
+    "still": "remotion still AegisFilm"
+  },
+  "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@remotion/cli": "4.0.549",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "typescript": "^5.3.3"
+  }
+}

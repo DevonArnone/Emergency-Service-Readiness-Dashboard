@@ -60,3 +60,7 @@ CLAUDE.md
 
 # Copied from node_modules by scripts/copy-map-worker.mjs
 dashboard/public/vendor/
+
+# README film: rendered plates, UI captures and encodes are rebuilt by `make film`
+film/stage/
+film/out/

@@ -1,0 +1,11 @@
+{
+ "note": "The match-cut camera. The capture script puts the live map here; the Blender camera lands here on the cut frame. Zoom 11 is the deepest zoom at which the app draws readiness columns at full size.",
+ "center": "the gap station, nudged by offset [lon, lat] so the queue does not cover it",
+ "zoom": 11,
+ "pitch": 55,
+ "bearing": -18,
+ "offset": [
+  0.035,
+  0.012
+ ]
+}

@@ -1,0 +1,535 @@
+{
+ "source": "http://127.0.0.1:8011 (seeded synthetic demo data)",
+ "stations": [
+  {
+   "station_id": "fs-01",
+   "name": "Station 1 \u2014 McLean",
+   "lon": -77.1776483432866,
+   "lat": 38.9316607869653,
+   "units": [
+    "A401",
+    "BC-1",
+    "DC-Alpha",
+    "DC-Bravo",
+    "EMS-1",
+    "E401",
+    "M401",
+    "Safety-1",
+    "Staffing-1",
+    "T401"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-02",
+   "name": "Station 2 \u2014 Vienna",
+   "lon": -77.261452143503,
+   "lat": 38.8991069115818,
+   "units": [
+    "A402",
+    "E402",
+    "M402",
+    "R402",
+    "T402"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-04",
+   "name": "Station 4 \u2014 Herndon",
+   "lon": -77.3859482669853,
+   "lat": 38.9690891293123,
+   "units": [
+    "A404",
+    "E404",
+    "M404",
+    "TN404",
+    "T404"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-05",
+   "name": "Station 5 \u2014 Franconia",
+   "lon": -77.1463251306487,
+   "lat": 38.7807611164366,
+   "units": [
+    "A405",
+    "E405",
+    "M405",
+    "T405"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-08",
+   "name": "Station 8 \u2014 Annandale",
+   "lon": -77.1917247790889,
+   "lat": 38.8325291125047,
+   "units": [
+    "E408",
+    "M408",
+    "T408"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-09",
+   "name": "Station 9 \u2014 Mount Vernon",
+   "lon": -77.0773580416409,
+   "lat": 38.7427693966341,
+   "units": [
+    "BC-2",
+    "E409",
+    "M409",
+    "T409"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-10",
+   "name": "Station 10 \u2014 Bailey's Crossroads",
+   "lon": -77.1393118348108,
+   "lat": 38.8454872527018,
+   "units": [
+    "E410",
+    "M410",
+    "R410",
+    "T410"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-11",
+   "name": "Station 11 \u2014 Penn Daw",
+   "lon": -77.0794463403167,
+   "lat": 38.7730475465307,
+   "units": [
+    "E411",
+    "M411",
+    "T411"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-12",
+   "name": "Station 12 \u2014 Great Falls",
+   "lon": -77.2909399214757,
+   "lat": 38.9987104215429,
+   "units": [
+    "EMS-2",
+    "E412",
+    "M412",
+    "T412"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-13",
+   "name": "Station 13 \u2014 Dunn Loring",
+   "lon": -77.2236660681233,
+   "lat": 38.9025210149728,
+   "units": [
+    "E413",
+    "M413",
+    "T413"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-14",
+   "name": "Station 14 \u2014 Burke",
+   "lon": -77.2719436845924,
+   "lat": 38.7932065483702,
+   "units": [
+    "BC-3",
+    "E414",
+    "M414",
+    "T414"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-15",
+   "name": "Station 15 \u2014 Chantilly",
+   "lon": -77.4315784221288,
+   "lat": 38.8919145472646,
+   "units": [
+    "E415",
+    "M415",
+    "R415",
+    "T415"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-16",
+   "name": "Station 16 \u2014 Clifton",
+   "lon": -77.3847863011269,
+   "lat": 38.7809099553765,
+   "units": [
+    "E416",
+    "M416",
+    "TN416",
+    "T416"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-17",
+   "name": "Station 17 \u2014 Centreville",
+   "lon": -77.4299165680274,
+   "lat": 38.8369783588162,
+   "units": [
+    "E417",
+    "M417",
+    "T417"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-18",
+   "name": "Station 18 \u2014 Jefferson",
+   "lon": -77.1929334506848,
+   "lat": 38.8658244628751,
+   "units": [
+    "E418",
+    "M418"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-19",
+   "name": "Station 19 \u2014 Lorton",
+   "lon": -77.210038007148,
+   "lat": 38.7037148316176,
+   "units": [
+    "BC-4",
+    "E419",
+    "M419",
+    "TN419"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-20",
+   "name": "Station 20 \u2014 Gunston",
+   "lon": -77.1940409124196,
+   "lat": 38.6734465198374,
+   "units": [
+    "EMS-3",
+    "E420",
+    "M420",
+    "R420"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-21",
+   "name": "Station 21 \u2014 Fair Oaks",
+   "lon": -77.3706126781893,
+   "lat": 38.8713250473584,
+   "units": [
+    "E421",
+    "M421"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-22",
+   "name": "Station 22 \u2014 Springfield",
+   "lon": -77.1838095197272,
+   "lat": 38.7661283893927,
+   "units": [
+    "E422",
+    "M422",
+    "Safety-2",
+    "TN422"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-23",
+   "name": "Station 23 \u2014 West Annandale",
+   "lon": -77.2519384464863,
+   "lat": 38.8391398402518,
+   "units": [
+    "E423",
+    "M423"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-24",
+   "name": "Station 24 \u2014 Woodlawn",
+   "lon": -77.1192750437806,
+   "lat": 38.7215073641292,
+   "units": [
+    "BC-5",
+    "E424",
+    "M424"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-25",
+   "name": "Station 25 \u2014 Reston",
+   "lon": -77.3358586294914,
+   "lat": 38.950989022136,
+   "units": [
+    "E425",
+    "M425",
+    "R425"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-26",
+   "name": "Station 26 \u2014 Edsall Road",
+   "lon": -77.1711093493625,
+   "lat": 38.8051989960322,
+   "units": [
+    "E426",
+    "M426"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-27",
+   "name": "Station 27 \u2014 West Springfield",
+   "lon": -77.2374168100562,
+   "lat": 38.7836174609545,
+   "units": [
+    "A427",
+    "E427"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-28",
+   "name": "Station 28 \u2014 Fort Buffalo",
+   "lon": -77.1567280895283,
+   "lat": 38.8704074044947,
+   "units": [
+    "A428",
+    "EMS-4",
+    "E428"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-29",
+   "name": "Station 29 \u2014 Tysons Corner",
+   "lon": -77.2392987121629,
+   "lat": 38.9291119737015,
+   "units": [
+    "A429",
+    "BC-6",
+    "E429"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-30",
+   "name": "Station 30 \u2014 Merrifield",
+   "lon": -77.2482309978258,
+   "lat": 38.872441521102,
+   "units": [
+    "A430",
+    "E430",
+    "R430"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-31",
+   "name": "Station 31 \u2014 Fox Mill",
+   "lon": -77.3735165666387,
+   "lat": 38.9262325681038,
+   "units": [
+    "A431",
+    "E431"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-32",
+   "name": "Station 32 \u2014 Fairview",
+   "lon": -77.3264450184528,
+   "lat": 38.7984604936294,
+   "units": [
+    "A432",
+    "E432"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-34",
+   "name": "Station 34 \u2014 Oakton",
+   "lon": -77.3086912420632,
+   "lat": 38.876177075912,
+   "units": [
+    "A434",
+    "E434"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-35",
+   "name": "Station 35 \u2014 Pohick",
+   "lon": -77.2529479406366,
+   "lat": 38.7460525715812,
+   "units": [
+    "A435",
+    "BC-7",
+    "E435",
+    "TN435"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-36",
+   "name": "Station 36 \u2014 Frying Pan",
+   "lon": -77.4140485553488,
+   "lat": 38.9369476936454,
+   "units": [
+    "A436",
+    "E436",
+    "R436"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-37",
+   "name": "Station 37 \u2014 Kingstowne",
+   "lon": -77.1590303808163,
+   "lat": 38.7427343868581,
+   "units": [
+    "A437",
+    "EMS-5",
+    "E437"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-38",
+   "name": "Station 38 \u2014 West Centreville",
+   "lon": -77.4532822823681,
+   "lat": 38.843401775481,
+   "units": [
+    "A438",
+    "E438"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-39",
+   "name": "Station 39 \u2014 North Point",
+   "lon": -77.3429077737102,
+   "lat": 38.9981529816229,
+   "units": [
+    "A439",
+    "E439"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-40",
+   "name": "Station 40 \u2014 Fairfax Center",
+   "lon": -77.3652380789914,
+   "lat": 38.8485735279234,
+   "units": [
+    "A440",
+    "BC-8",
+    "E440",
+    "HazMat-440",
+    "HazMat-Support-440",
+    "Safety-3"
+   ],
+   "condition": "attention"
+  },
+  {
+   "station_id": "fs-41",
+   "name": "Station 41 \u2014 Crosspointe",
+   "lon": -77.2785848500557,
+   "lat": 38.7194916085003,
+   "units": [
+    "A441",
+    "E441",
+    "R441"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-42",
+   "name": "Station 42 \u2014 Wolftrap",
+   "lon": -77.2749639177052,
+   "lat": 38.957281682589,
+   "units": [
+    "A442",
+    "E442",
+    "TN442"
+   ],
+   "condition": "normal"
+  },
+  {
+   "station_id": "fs-44",
+   "name": "Station 44 \u2014 Scotts Run",
+   "lon": -77.2148631098319,
+   "lat": 38.9194542541309,
+   "units": [
+    "A444",
+    "E444"
+   ],
+   "condition": "attention"
+  }
+ ],
+ "fire": {
+  "incident_id": "inc-02",
+  "title": "Structure fire",
+  "location": "4500 Stringfellow Rd, Chantilly, VA",
+  "lon": -77.4491784221288,
+  "lat": 38.9029145472646,
+  "station_id": "fs-15",
+  "units": [
+   {
+    "unit_id": "unit-battalion-03",
+    "call_sign": "BC-3",
+    "home": "fs-14"
+   },
+   {
+    "unit_id": "unit-engine-12",
+    "call_sign": "E415",
+    "home": "fs-15"
+   },
+   {
+    "unit_id": "unit-rescue-03",
+    "call_sign": "R415",
+    "home": "fs-15"
+   },
+   {
+    "unit_id": "unit-truck-12",
+    "call_sign": "T415",
+    "home": "fs-15"
+   }
+  ],
+  "commander": "BC-3"
+ },
+ "gap": {
+  "alert_id": "alert-gap-03",
+  "message": "A444 is one member below minimum staffing.",
+  "unit_id": "unit-ambulance-16",
+  "call_sign": "A444",
+  "station_id": "fs-44",
+  "station_name": "Station 44 \u2014 Scotts Run",
+  "staff_present": 1,
+  "staff_required": 2,
+  "km_from_fire_station": 19.0,
+  "recruit": {
+   "personnel_id": "person-0468",
+   "name": "Sawyer Morgan",
+   "role": "Technical Rescue Specialist",
+   "station_id": "fs-44"
+  }
+ }
+}
