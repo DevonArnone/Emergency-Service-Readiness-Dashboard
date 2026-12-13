@@ -416,6 +416,26 @@ class CommandBoard(BaseModel):
 
 # ── Simulation ────────────────────────────────────────────────────────────────
 
+class DemoSeedCounts(BaseModel):
+    organization: str
+    synthetic: bool
+    stations: int
+    battalions: int
+    units: int
+    minimum_staffing: int
+    personnel: int
+    assignments: int
+    readiness_gaps: int
+    alerts: int
+    incidents: int
+    active_incidents: int
+
+
+class DemoResetResponse(BaseModel):
+    status: str
+    seeded: DemoSeedCounts
+
+
 class SimulationRequest(BaseModel):
     unit_id: Optional[str] = None
     station_id: Optional[str] = None
@@ -492,6 +512,17 @@ class WeatherForecastPeriod(BaseModel):
     detailed_forecast: Optional[str] = None
 
 
+class WeatherHourlyPeriod(BaseModel):
+    start_time: Optional[str] = None
+    is_daytime: Optional[bool] = None
+    temperature: Optional[float] = None
+    temperature_unit: Optional[str] = None
+    probability_of_precipitation: Optional[float] = None
+    wind_speed: Optional[str] = None
+    wind_direction: Optional[str] = None
+    short_forecast: Optional[str] = None
+
+
 class WeatherAlert(BaseModel):
     id: Optional[str] = None
     event: Optional[str] = None
@@ -504,6 +535,7 @@ class WeatherAlert(BaseModel):
     onset: Optional[str] = None
     ends: Optional[str] = None
     sender_name: Optional[str] = None
+    geometry: Optional[Dict[str, Any]] = None
 
 
 class WeatherSource(BaseModel):
@@ -520,6 +552,7 @@ class FairfaxWeatherResponse(BaseModel):
     message: Optional[str] = None
     location: str
     forecast_periods: List[WeatherForecastPeriod] = Field(default_factory=list)
+    hourly_periods: List[WeatherHourlyPeriod] = Field(default_factory=list)
     active_alerts: List[WeatherAlert] = Field(default_factory=list)
     wind: Dict[str, Optional[str]] = Field(default_factory=dict)
     source: WeatherSource

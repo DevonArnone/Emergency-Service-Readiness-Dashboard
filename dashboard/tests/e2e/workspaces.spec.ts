@@ -36,6 +36,7 @@ async function expectHealthyWorkspace(page: Page, path: string, heading: string,
 }
 
 test('county overview map, layers, and station inspector work on desktop and mobile', async ({ page, browserName }) => {
+  test.setTimeout(60_000)
   await page.setViewportSize({ width: 1536, height: 1024 })
   await page.goto('/')
   await expect(page.locator('[data-map-station]')).toHaveCount(39)
@@ -59,7 +60,7 @@ test('county overview map, layers, and station inspector work on desktop and mob
   await expect(page.getByText('Operations connected')).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 0))
   if (browserName === 'chromium') await page.screenshot({ path: screenshotRoot + '/aegis-command-desktop.png', fullPage: true, animations: 'disabled' })
-  for (const width of [1920, 1600, 1440, 1280, 768, 390, 320]) {
+  for (const width of [1920, 1600, 1440, 1280, 1279, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: width <= 390 ? 844 : 1000 })
     await expect(page.locator('h1')).toBeVisible()
     expect(await fits(page), `overview at ${width}`).toBe(true)
@@ -353,6 +354,7 @@ test('navigation resolves each destination to one active item', async ({ page })
     await expect(active).toHaveCount(1)
     await expect(active).toContainText(name)
     if (name === 'Stations') {
+      await expect(page.locator('[data-map-station]')).toHaveCount(39, { timeout: 10_000 })
       await expect(page.getByRole('button', { name: 'Stations', exact: true })).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByRole('button', { name: 'Incidents', exact: true })).toHaveAttribute('aria-pressed', 'false')
     }

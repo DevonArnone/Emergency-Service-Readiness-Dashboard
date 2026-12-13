@@ -41,13 +41,14 @@ type Props = {
   onIncidentSelect?: (id: string) => void
   onReset?: () => void
   headingLevel?: 2 | 3
+  overlay?: React.ReactNode
   className?: string
 }
 
-export default function CountyMap({ title, stations, units, incidents, scope, mode = 'readiness', layers, onToggleLayer, selectedStationId, onStationSelect, selectedIncidentId, onIncidentSelect, onReset, className }: Props) {
+export default function CountyMap({ title, stations, units, incidents, scope, mode = 'readiness', layers, onToggleLayer, selectedStationId, onStationSelect, selectedIncidentId, onIncidentSelect, onReset, className, overlay }: Props) {
   const stageRef = useRef<HTMLElement>(null)
   const [zoom, setZoom] = useState(1)
-  const rows = stationRows(stations, units)
+  const rows = stationRows(scope === 'all' ? stations : stations.filter(station => station.station_id === scope), units)
   const stationByUnit = new Map(stations.flatMap((station) => station.unit_ids.map((id) => [id, station] as const)))
   const stationPoints = stations.filter((station) => station.latitude && station.longitude).map((station) => project(station.longitude!, station.latitude!))
   const order: MapLayer[] = mode === 'readiness' ? ['stations', 'incidents', 'risk'] : ['incidents', 'stations', 'risk']
@@ -62,7 +63,8 @@ export default function CountyMap({ title, stations, units, incidents, scope, mo
           {order.map((layer) => <button key={layer} type="button" className="ui-stage-button" aria-pressed={layers[layer]} onClick={() => onToggleLayer(layer)}>{layerName[layer]}</button>)}
         </div>
       </header>
-      <div className={styles.canvas}>
+      <div className={styles.canvas} data-docked={overlay ? true : undefined}>
+        {overlay}
         <svg className={styles.svg} viewBox="0 0 920 600" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Interactive Fairfax County map using locally committed public GIS geometry">
           <defs>
             <pattern id="map-grid" width="40" height="40" patternUnits="userSpaceOnUse"><path className={styles.gridLine} d="M40 0H0V40" /></pattern>

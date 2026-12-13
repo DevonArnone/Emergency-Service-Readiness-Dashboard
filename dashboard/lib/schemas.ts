@@ -294,13 +294,26 @@ export const weatherForecastPeriodSchema = z.object({
   short_forecast: z.string().nullable().optional(), detailed_forecast: z.string().nullable().optional(),
 })
 
+export const weatherHourlyPeriodSchema = z.object({
+  start_time: nullableDate, is_daytime: z.boolean().nullable().optional(), temperature: z.number().nullable().optional(), temperature_unit: z.string().nullable().optional(),
+  probability_of_precipitation: z.number().nullable().optional(), wind_speed: z.string().nullable().optional(), wind_direction: z.string().nullable().optional(),
+  short_forecast: z.string().nullable().optional(),
+})
+
+const alertGeometrySchema = z.object({
+  type: z.enum(['Polygon', 'MultiPolygon']),
+  coordinates: z.array(z.any()),
+})
+
 export const fairfaxWeatherSchema = z.object({
   status: z.enum(['live', 'stale', 'unavailable']), available: z.boolean(), stale: z.boolean(), message: z.string().nullable().optional(), location: z.string(),
   forecast_periods: z.array(weatherForecastPeriodSchema),
+  hourly_periods: z.array(weatherHourlyPeriodSchema).default([]),
   active_alerts: z.array(z.object({
     id: z.string().nullable().optional(), event: z.string().nullable().optional(), severity: z.string().nullable().optional(), urgency: z.string().nullable().optional(),
     certainty: z.string().nullable().optional(), headline: z.string().nullable().optional(), description: z.string().nullable().optional(), instruction: z.string().nullable().optional(),
     onset: nullableDate, ends: nullableDate, sender_name: z.string().nullable().optional(),
+    geometry: alertGeometrySchema.nullable().optional().catch(null),
   })),
   wind: z.object({ speed: z.string().nullable().optional(), direction: z.string().nullable().optional() }),
   source: z.object({ name: z.string(), url: z.string(), retrieved_at: nullableDate, source_updated_at: nullableDate }),
@@ -327,3 +340,5 @@ export type ReadinessTrend = z.infer<typeof readinessTrendSchema>
 export type CertificationRisk = z.infer<typeof certificationRiskSchema>
 export type StaffingGap = z.infer<typeof staffingGapSchema>
 export type FairfaxWeather = z.infer<typeof fairfaxWeatherSchema>
+export type WeatherAlert = FairfaxWeather['active_alerts'][number]
+export type WeatherHour = z.infer<typeof weatherHourlyPeriodSchema>

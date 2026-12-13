@@ -12,7 +12,7 @@ import { useDockedInspector } from '@/hooks/useMediaQuery'
 import { CONDITION_LABEL, defaultLayers, stationNumber, stationRows, type MapLayer } from '@/lib/map/stations'
 import { useStationScope } from '@/components/ScopeContext'
 import StationInspector, { readinessTone } from '@/components/StationInspector'
-import { Button, ErrorState, LoadingState, Meter, PageHeader, Panel, SearchInput, StatusBadge, SummaryStrip, TextLink, type StatusTone } from '@/components/ui'
+import { Button, ErrorState, LoadingState, WorkspacePending, Meter, PageHeader, Panel, SearchInput, StatusBadge, SummaryStrip, TextLink, type StatusTone } from '@/components/ui'
 import { useAccess } from '@/hooks/useAccess'
 import { useOperationalPeriod } from '@/hooks/useOperationalPeriod'
 import { api, queryKeys } from '@/lib/api'
@@ -63,7 +63,7 @@ export default function CommandCenterPage() {
   const [resourceTab, setResourceTab] = useState('apparatus')
 
   useEffect(() => { setLayers(defaultLayers(view === 'stations' ? 'stations' : 'readiness')) }, [view])
-  useEffect(() => { const requested = params.get('station'); if (requested) { setSelectedStationId(requested); setInspectorOpen(true) } }, [params])
+  useEffect(() => { const requested = params.get('station'); if (view === 'stations') { setSelectedStationId(requested); setInspectorOpen(Boolean(requested)) } }, [params, view])
 
   const snapshot = operations.data
   const period = useOperationalPeriod(snapshot ? new Date(snapshot.timestamp).getTime() : 0)
@@ -87,9 +87,9 @@ export default function CommandCenterPage() {
   const queueAlerts = openAlerts.filter((alert) => within(alert.created_at))
   const readiness = units.length ? Math.round(units.reduce((sum, unit) => sum + unit.readiness_score, 0) / units.length) : 0
   const rows = useMemo(() => stationRows(stations.data || [], units), [stations.data, units])
-  const selectedStation = rows.find((station) => station.station_id === selectedStationId)
+  const selectedStation = rows.find(station => station.station_id === selectedStationId && (stationId === 'all' || station.station_id === stationId))
   const unitNames = new Map(units.map((unit) => [unit.unit_id, unit.unit_name]))
-  const firstForecast = weather.data?.forecast_periods[0]
+  const firstForecast = weather.data?.available && !weather.data.stale ? weather.data.forecast_periods[0] : undefined
   const briefItems = [
     ...(board?.duty_brief.high_priority_incidents || []),
     ...(board?.duty_brief.alert_messages || []),
@@ -112,11 +112,17 @@ export default function CommandCenterPage() {
     if (!snapshot) return
     const lines = [
       '# Aegis Command — duty officer brief', '',
-      `Snapshot: ${snapshot.timestamp}`, `Readiness: ${readiness}%`, `Active incidents: ${incidents.length}`, '',
+      `Scope: ${scopedStation ? stations.data?.find(station => station.station_id === scopedStation)?.name || scopedStation : 'All stations'}`, `Snapshot: ${snapshot.timestamp}`, `Readiness: ${readiness}%`, `Active incidents: ${incidents.length}`, '',
       '## Key items', ...briefItems.map((item) => `- ${item}`), '',
       `Duty officer: ${dutyOfficer}`, `Next brief: ${nextBrief}`,
     ]
     downloadText(`aegis-command-brief-${new Date().toISOString().slice(0, 10)}.md`, lines.join('\n'))
+  }
+
+  const missing = [operations, stations].find(query => !query.data)
+  if (missing) {
+    const title = view === 'overview' ? 'Fairfax County readiness board' : view === 'stations' ? 'Stations' : 'Resource status'
+    return <WorkspacePending title={title} description="Readiness and resources in the current station scope." request={missing} />
   }
 
   const summary = (
@@ -219,7 +225,7 @@ export default function CommandCenterPage() {
               )}
             </Panel>
           </div>
-          <StationInspector station={selectedStation} open={inspectorOpen} onClose={() => setInspectorOpen(false)} />
+          <StationInspector station={selectedStation} open={inspectorOpen} onClose={() => selectStation(null)} />
         </div>
       </div>
     )
@@ -230,7 +236,7 @@ export default function CommandCenterPage() {
         {selectedStation && inspectorOpen
           ? <StationInspector station={selectedStation} open={inspectorOpen} onClose={() => selectStation(null)} dismissible />
           : (
-            <Panel title="Needs attention" description={`Updated ${clock(snapshot?.timestamp)} · live`} className={styles.queue} flush>
+            <Panel title="Needs attention" description={`Snapshot ${clock(snapshot?.timestamp)}`} className={styles.queue} flush>
               <section aria-labelledby="queue-incidents">
                 <div className={styles.queueHead}><h3 id="queue-incidents">Active incidents</h3><TextLink href="/readiness?view=incidents">All incidents</TextLink></div>
                 {operations.isLoading ? <LoadingState rows={5} /> : (
@@ -263,7 +269,7 @@ export default function CommandCenterPage() {
                 </ul>
                 {!queueAlerts.length && <p className="ui-empty-inline">{timeWindow ? 'No open alerts raised in the selected window.' : 'No open operational alerts.'}</p>}
               </section>
-              <p className={styles.queueFoot}>{weather.data?.active_alerts.length ? <Link href="/weather">{weather.data.active_alerts.length} active weather {weather.data.active_alerts.length === 1 ? 'alert' : 'alerts'}</Link> : weather.isError ? 'Weather alerts unavailable' : 'No active weather alerts returned'}</p>
+              <p className={styles.queueFoot}>{weather.isPending ? 'Checking weather alerts…' : weather.isError || !weather.data.available ? 'Weather alerts unavailable' : weather.data.stale ? <Link href="/weather">Cached weather report · verify alerts</Link> : weather.data.active_alerts.length ? <Link href="/weather">{weather.data.active_alerts.length} active weather {weather.data.active_alerts.length === 1 ? 'alert' : 'alerts'}</Link> : 'No active weather alerts returned'}</p>
             </Panel>
           )}
     </>

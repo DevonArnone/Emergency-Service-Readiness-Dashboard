@@ -196,7 +196,7 @@ export const api = {
     `/api/analytics/staffing-gaps${stationId ? `?station_id=${encodeURIComponent(stationId)}` : ''}`,
     z.array(staffingGapSchema),
   ),
-  resetDemo: () => apiRequest('/api/demo/reset', z.object({ status: z.string(), seeded: z.record(z.string(), z.number()) }), { method: 'POST' }),
+  resetDemo: () => apiRequest('/api/demo/reset', z.object({ status: z.string(), seeded: z.object({ personnel: z.number(), units: z.number(), stations: z.number(), organization: z.string(), synthetic: z.boolean() }).passthrough() }), { method: 'POST' }),
   weatherFairfax: () => apiRequest('/api/weather/fairfax', fairfaxWeatherSchema, { timeoutMs: 10000, retries: 0 }),
 }
 

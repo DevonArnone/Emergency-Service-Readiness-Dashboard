@@ -12,7 +12,7 @@ from app.models import (
     AuditEvent, RenewalTask,
     CommandBoard, CommandBoardPersonnel, CommandBoardStationNetwork,
     CommandBoardApparatusGroup, CommandBoardDutyBrief,
-    OperationsSnapshot, FairfaxWeatherResponse,
+    DemoResetResponse, OperationsSnapshot, FairfaxWeatherResponse,
 )
 from app.stores import (
     alerts_store, stations_store, incidents_store,
@@ -153,7 +153,10 @@ def _build_command_board(
 
 @router.get("/api/dashboard/summary", response_model=DashboardSummary)
 async def get_dashboard_summary():
-    unit_readiness = ReadinessService.check_all_units()
+    return _dashboard_summary(ReadinessService.check_all_units())
+
+
+def _dashboard_summary(unit_readiness: list[dict]) -> DashboardSummary:
     unit_records = dict(units_store.items())
     total = len(unit_readiness)
     ready = sum(1 for u in unit_readiness if u["readiness_score"] >= 85)
@@ -195,7 +198,8 @@ async def get_dashboard_summary():
 
 @router.get("/api/operations/snapshot", response_model=OperationsSnapshot)
 async def operations_snapshot(station_id: str | None = Query(None)):
-    readiness = ReadinessService.check_all_units()
+    all_units = ReadinessService.check_all_units()
+    readiness = all_units
     if station_id:
         unit_records = dict(units_store.items())
         readiness = [
@@ -216,8 +220,8 @@ async def operations_snapshot(station_id: str | None = Query(None)):
         task for task in renewal_tasks_store.values()
         if task.status.value not in {"COMPLETED", "CANCELLED"}
     ]
-    summary = await get_dashboard_summary()
-    recommendations = RecommendationService.generate_recommendations()
+    summary = _dashboard_summary(all_units)
+    recommendations = RecommendationService.generate_recommendations(all_units)
     if station_id:
         unit_ids = {item['unit_id'] for item in readiness}
         people = dict(personnel_store.items())
@@ -621,7 +625,7 @@ async def simulate_staffing_gap(body: SimulationRequest):
 
 # ── Demo reset ────────────────────────────────────────────────────────────────
 
-@router.post("/api/demo/reset")
+@router.post("/api/demo/reset", response_model=DemoResetResponse)
 async def demo_reset():
     counts = seed_demo()
     record_audit("RESET", "demo", "fcfrd-demo", "Restored baseline operational data")

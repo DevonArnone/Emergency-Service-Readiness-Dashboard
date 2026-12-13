@@ -5,9 +5,10 @@ import { MapboxOverlay } from '@deck.gl/mapbox'
 import { ArcLayer, ColumnLayer, PolygonLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { Delaunay } from 'd3-delaunay'
 import { Box, Compass, Crosshair, Expand, Layers as LayersIcon, Minus, Plus } from 'lucide-react'
-import { AttributionControl, Map as MapLibreMap, Marker, ScaleControl, setWorkerUrl } from 'maplibre-gl'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AttributionControl, Map as MapLibreMap, Marker, ScaleControl } from 'maplibre-gl'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CONDITION_LABEL, INCIDENT_TYPE_LABEL, LAYER_LABEL, LAYER_NOTE, stationNumber, stationRows, type MapLayer, type StationRow } from '@/lib/map/stations'
+import { configureWorker, tokenColor, webglAvailable, type RGBA } from '@/lib/map/engine'
 import { BASEMAP_SOURCE, buildStyle, countyBounds, readPalette, type CountyCollection } from '@/lib/map/style'
 import type { Incident, Station, UnitReadiness } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
@@ -40,43 +41,9 @@ export type GeoMapProps = {
   layersOpenDefault?: boolean
 }
 
-type RGBA = [number, number, number, number]
 const MILE = 1609.344
 const RINGS = [1, 3, 5]
 const LAYER_ORDER: MapLayer[] = ['stations', 'incidents', 'risk', 'links', 'areas', 'columns', 'terrain', 'buildings']
-
-let workerConfigured = false
-function configureWorker() {
-  if (workerConfigured) return
-  // Served from public/ (copied by scripts/copy-map-worker.mjs) so dev and production bundles agree on its URL.
-  setWorkerUrl('/vendor/maplibre-gl-worker.mjs')
-  workerConfigured = true
-}
-
-function webglAvailable() {
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
-
-/** Resolves a CSS color token (hex or rgba) to deck.gl's RGBA tuple. */
-function tokenColor(name: string, alpha?: number): RGBA {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  const hex = value.match(/^#([0-9a-f]{6})$/i)
-  if (hex) {
-    const n = parseInt(hex[1], 16)
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, alpha ?? 255]
-  }
-  const rgba = value.match(/rgba?\(([^)]+)\)/)
-  if (rgba) {
-    const [r, g, b, a = '1'] = rgba[1].split(',').map((part) => part.trim())
-    return [Number(r), Number(g), Number(b), alpha ?? Math.round(Number(a) * 255)]
-  }
-  return [255, 255, 255, alpha ?? 255]
-}
 
 const coordsOf = (item: { latitude?: number | null; longitude?: number | null }): [number, number] | null => (item.latitude && item.longitude ? [item.longitude, item.latitude] : null)
 const formatLat = (lat: number) => `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? 'N' : 'S'}`
@@ -102,14 +69,16 @@ export default function GeoMap({ title, stations, units, incidents, scope, mode 
   const [county, setCounty] = useState<CountyCollection | null>(null)
   const [layersOpen, setLayersOpen] = useState(layersOpenDefault)
   // Follow the docked layout as the viewport changes: open beside docked panels, closed on narrow screens.
-  useEffect(() => { setLayersOpen(layersOpenDefault) }, [layersOpenDefault])
+  useLayoutEffect(() => { setLayersOpen(layersOpenDefault) }, [layersOpenDefault])
+  const selection = useRef(selectedStationId || selectedIncidentId)
+  useLayoutEffect(() => { selection.current = selectedStationId || selectedIncidentId }, [selectedStationId, selectedIncidentId])
   const framing = useRef({ insetRight, layersOpen })
-  useEffect(() => { framing.current = { insetRight, layersOpen } }, [insetRight, layersOpen])
+  useLayoutEffect(() => { framing.current = { insetRight, layersOpen } }, [insetRight, layersOpen])
   const padding = () => ({ top: 28, bottom: 28, left: framing.current.layersOpen ? 236 : 28, right: 64 + framing.current.insetRight })
 
   useEffect(() => { handlers.current = { onStationSelect, onIncidentSelect } }, [onStationSelect, onIncidentSelect])
 
-  const rows = useMemo(() => stationRows(stations, units), [stations, units])
+  const rows = useMemo(() => stationRows(scope === 'all' ? stations : stations.filter(station => station.station_id === scope), units), [stations, units, scope])
   const stationByUnit = useMemo(() => new Map(stations.flatMap((station) => station.unit_ids.map((id) => [id, station] as const))), [stations])
   const activeIncidents = useMemo(() => incidents.filter((incident) => incident.is_active), [incidents])
 
@@ -173,7 +142,21 @@ export default function GeoMap({ title, stations, units, incidents, scope, mode 
       })
       map.on('webglcontextlost', () => onUnavailable?.())
     }).catch(() => onUnavailable?.())
-    const observer = new ResizeObserver(() => mapRef.current?.resize())
+    // Resizing the canvas alone leaves the desktop camera and dock padding on mobile.
+    let width = container.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (!map || !countyRef.current || !container.clientWidth) return
+      map.resize()
+      if (width === container.clientWidth) return
+      width = container.clientWidth
+      map.stop()
+      if (selection.current) {
+        map.setPadding(padding())
+      } else {
+        map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 })
+        map.fitBounds(countyBounds(countyRef.current), { padding: padding(), duration: 0, bearing: map.getBearing() })
+      }
+    })
     observer.observe(container)
     const markersForStations = stationMarkers.current
     const markersForIncidents = incidentMarkers.current

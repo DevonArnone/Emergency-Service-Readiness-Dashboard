@@ -47,15 +47,19 @@ export function useOperationsStream() {
           const message = JSON.parse(event.data)
           if (message.type !== 'operations.snapshot' && message.type !== 'operations.event') return
           lastMessage = Date.now()
+          refreshAll ||= attempts.current > 0 || message.type === 'operations.event'
           attempts.current = 0
           setState('live')
-          refreshAll ||= message.type === 'operations.event'
           if (!refreshTimer) {
             refreshTimer = setTimeout(() => {
               refreshTimer = undefined
-              queryClient.invalidateQueries({ queryKey: ['operations'] })
-              queryClient.invalidateQueries({ queryKey: queryKeys.readiness })
-              if (refreshAll) queryClient.invalidateQueries()
+              if (refreshAll) {
+                // Operational changes cannot affect public forecasts or the signed-in identity.
+                queryClient.invalidateQueries({ predicate: ({ queryKey }) => !['weather', 'session'].includes(String(queryKey[0])) })
+              } else {
+                queryClient.invalidateQueries({ queryKey: ['operations'] })
+                queryClient.invalidateQueries({ queryKey: queryKeys.readiness })
+              }
               refreshAll = false
             }, 100)
           }

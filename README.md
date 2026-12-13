@@ -119,6 +119,7 @@ Copy [.env.example](.env.example). The two settings most people touch:
 
 | Variable | Effect |
 |---|---|
+| `SITE_ORIGIN` | Public dashboard origin used at build time for social image URLs. Defaults to `http://localhost:3000`. |
 | `NEXT_PUBLIC_API_BASE_URL` | Where the dashboard finds the API. Defaults to `http://localhost:8000`. |
 | `NEXT_PUBLIC_OIDC_AUTHORITY` | Empty means no sign-in screen and a read-only public session. Set it to the Keycloak realm URL to require sign-in. |
 

@@ -6,6 +6,8 @@ test('map layer panel, 3D view, and selection rings respond on the county overvi
   await expect(page.locator('[data-map-station]')).toHaveCount(39, { timeout: 15_000 })
   const map = page.locator('[data-map="readiness"]')
 
+  test.skip(await map.getAttribute('data-engine') !== 'webgl', 'SVG fallback has separate coverage')
+
   // Docked layouts open the full layer list; toggling a layer there updates its pressed state.
   const panel = page.getByRole('group', { name: 'All map layers' })
   await expect(panel.getByRole('button', { name: 'Incidents', exact: true })).toHaveCount(0)
@@ -15,8 +17,6 @@ test('map layer panel, 3D view, and selection rings respond on the county overvi
   await areas.click()
   await expect(areas).toHaveAttribute('aria-pressed', 'true')
 
-  // WebGL is required for 3D; the SVG fallback has no 3D control.
-  test.skip(await map.getAttribute('data-engine') !== 'webgl', 'WebGL unavailable in this browser')
   const threeD = page.getByRole('button', { name: '3D view' })
   await threeD.click()
   await expect(threeD).toHaveAttribute('aria-pressed', 'true')

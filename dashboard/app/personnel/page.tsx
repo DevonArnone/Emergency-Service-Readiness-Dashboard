@@ -7,7 +7,7 @@ import { Suspense, useMemo, useState, type FormEvent } from 'react'
 import ConfirmAction from '@/components/ConfirmAction'
 import FormDialog, { Field } from '@/components/FormDialog'
 import { useStationScope } from '@/components/ScopeContext'
-import { EmptyState, ErrorState, Filters, InlineError, Inspector, InspectorBody, InspectorFooter, InspectorHeader, LoadingState, Notice, PageHeader, Pagination, Panel, SearchInput, Section, StatusBadge, SummaryStrip, WriteButton, type NoticeValue } from '@/components/ui'
+import { EmptyState, ErrorState, Filters, InlineError, Inspector, InspectorBody, InspectorFooter, InspectorHeader, LoadingState, WorkspacePending, Notice, PageHeader, Pagination, Panel, SearchInput, Section, StatusBadge, SummaryStrip, WriteButton, type NoticeValue } from '@/components/ui'
 import { useAccess } from '@/hooks/useAccess'
 import { usePagination } from '@/hooks/usePagination'
 import { api, queryKeys } from '@/lib/api'
@@ -33,7 +33,7 @@ function WorkforcePage() {
   const { stationId } = useStationScope()
   const [search, setSearch] = useState('')
   const [view, setView] = useState('active')
-  const [selectedId, setSelectedId] = useState('')
+  const [selectedId, setSelectedId] = useState(params.get('person') || '')
   const [inspectorOpen, setInspectorOpen] = useState(Boolean(params.get('person')))
   const [rosterStation, setRosterStation] = useState('all')
   const [editing, setEditing] = useState<Personnel | 'new' | null>(null)
@@ -56,11 +56,11 @@ function WorkforcePage() {
 
   const savePerson = useMutation({
     mutationFn: ({ existing, payload }: { existing?: Personnel; payload: unknown }) => existing ? api.updatePersonnel(existing.personnel_id, payload) : api.createPersonnel(payload),
-    onSuccess: async (saved) => { await invalidate(); setEditing(null); setSelectedId(saved.personnel_id); setInspectorOpen(true); setSearch(saved.name); setRosterStation('all'); setView('active'); setNotice({ tone: 'success', message: 'Personnel record saved.' }) },
+    onSuccess: async (saved) => { await invalidate(); setEditing(null); select(saved.personnel_id); setSearch(saved.name); setRosterStation('all'); setView('active'); setNotice({ tone: 'success', message: 'Personnel record saved.' }) },
   })
   const archivePerson = useMutation({
     mutationFn: api.archivePersonnel,
-    onSuccess: async () => { await invalidate(); setSelectedId(''); setInspectorOpen(false); setNotice({ tone: 'success', message: 'Personnel record archived.' }) },
+    onSuccess: async () => { await invalidate(); clearPerson(); setNotice({ tone: 'success', message: 'Personnel record archived.' }) },
   })
   const updateAvailability = useMutation({
     mutationFn: ({ person, status }: { person: Personnel; status: Personnel['availability_status'] }) => api.updatePersonnel(person.personnel_id, { ...person, availability_status: status }),
@@ -73,14 +73,25 @@ function WorkforcePage() {
     const matchesView = view === 'active' || (view === 'available' && ['AVAILABLE', 'ON_CALL'].includes(person.availability_status)) || (view === 'deployed' && person.availability_status === 'DEPLOYED') || (view === 'off' && ['OFF', 'IN_TRAINING'].includes(person.availability_status))
     return matchesSearch && matchesView && (rosterStation === 'all' || person.station_id === rosterStation)
   }), [scopedPeople, search, view, rosterStation])
-  const page = usePagination(filteredPeople, `${stationId}:${view}:${search}:${rosterStation}`)
-  const selected = filteredPeople.find((person) => person.personnel_id === (selectedId || params.get('person'))) || page.rows[0]
+  const selectedIndex = filteredPeople.findIndex(person => person.personnel_id === selectedId)
+  const page = usePagination(filteredPeople, `${stationId}:${view}:${search}:${rosterStation}`, 25, selectedIndex)
+  const selected = selectedId ? filteredPeople[selectedIndex] : page.rows[0]
   const selectedAssignments = assignments.data?.filter((assignment) => assignment.personnel_id === selected?.personnel_id && assignment.assignment_status !== 'CANCELLED') || []
   const selectedUnit = units.data?.find((unit) => unit.unit_id === selected?.current_unit_id)
   const selectedStation = stations.data?.find((station) => station.station_id === selected?.station_id)
   const expiringCount = scopedPeople.reduce((count, person) => count + Object.values(person.cert_expirations).filter((date) => new Date(date).getTime() < Date.now() + 30 * 86400000).length, 0)
   const stationName = (id?: string | null) => stations.data?.find((station) => station.station_id === id)?.name
   const distribution = (stations.data || []).filter((station) => scopedPeople.some((person) => person.station_id === station.station_id))
+
+  function clearPerson() {
+    setSelectedId('')
+    setInspectorOpen(false)
+    if (params.has('person')) {
+      const query = new URLSearchParams(params.toString())
+      query.delete('person')
+      window.history.replaceState(null, '', query.size ? `/personnel?${query}` : '/personnel')
+    }
+  }
 
   const select = (id: string) => {
     setSelectedId(id)
@@ -109,6 +120,9 @@ function WorkforcePage() {
     } })
   }
 
+  const missing = [people, assignments, units, stations, certifications].find(query => !query.data)
+  if (missing) return <WorkspacePending title="Personnel" description="Roster, assignments and qualifications" request={missing} />
+
   return (
     <div className="ui-page" data-view="personnel">
       <PageHeader title="Personnel" description="Find deployable personnel, understand role and credential constraints, and maintain the canonical roster." actions={<WriteButton variant="primary" onClick={() => { savePerson.reset(); setFormError(undefined); setEditing('new') }}><Plus aria-hidden="true" />Add personnel</WriteButton>} />
@@ -122,19 +136,20 @@ function WorkforcePage() {
         { label: 'Credential risk', value: people.data ? expiringCount : '—', detail: 'expired or due within 30 days', tone: expiringCount ? 'warn' : undefined, href: '/certifications-management' },
       ]} />
 
+      {selectedId && people.data && !selected && <p role="status" className="ui-notice" data-tone="info">Requested person unavailable in this roster. Select another person.</p>}
       <div className="ui-toolbar">
-        <SearchInput label="Search personnel" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name, role, or rank" />
+        <SearchInput label="Search personnel" value={search} onChange={(event) => { clearPerson(); setSearch(event.target.value) }} placeholder="Search name, role, or rank" />
         <div className="ui-segmented" role="tablist" aria-label="Roster status">
-          {VIEWS.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => setView(value)}>{label}</button>)}
+          {VIEWS.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={view === value} onClick={() => { clearPerson(); setView(value) }}>{label}</button>)}
         </div>
         <Filters activeCount={Number(rosterStation !== 'all')}>
-          <label className="ui-inline-field"><span>Roster station</span><select className="ui-select" aria-label="Roster station" value={rosterStation} onChange={event => setRosterStation(event.target.value)}><option value="all">All in scope</option>{stations.data?.filter(station => stationId === 'all' || station.station_id === stationId).map(station => <option key={station.station_id} value={station.station_id}>{station.name}</option>)}</select></label>
+          <label className="ui-inline-field"><span>Roster station</span><select className="ui-select" aria-label="Roster station" value={rosterStation} onChange={event => { clearPerson(); setRosterStation(event.target.value) }}><option value="all">All in scope</option>{stations.data?.filter(station => stationId === 'all' || station.station_id === stationId).map(station => <option key={station.station_id} value={station.station_id}>{station.name}</option>)}</select></label>
           <div className={styles.distributionPanel} data-ui="station-distribution"><p className="ui-provenance">Personnel by station. Select a station to filter the roster; availability is not qualification clearance.</p>
           <div className={styles.distribution}>
             {distribution.map(station => {
               const roster = scopedPeople.filter(person => person.station_id === station.station_id)
               return (
-                <button type="button" key={station.station_id} aria-pressed={rosterStation === station.station_id} onClick={() => { setRosterStation(station.station_id); setSelectedId(''); setSearch(''); setView('active') }} aria-label={`Inspect personnel at ${station.name}`}>
+                <button type="button" key={station.station_id} aria-pressed={rosterStation === station.station_id} onClick={() => { setRosterStation(station.station_id); clearPerson(); setSearch(''); setView('active') }} aria-label={`Inspect personnel at ${station.name}`}>
                   <strong>{stationCode(station.name)}</strong><span className="ui-num">{roster.length}</span>
                   <span className={styles.stateTrack}>{STATES.map(state => <i key={state} data-state={state.toLowerCase()} style={{ width: `${roster.filter(person => person.availability_status === state).length / roster.length * 100}%` }} />)}</span>
                 </button>
@@ -163,7 +178,7 @@ function WorkforcePage() {
               </table>
             </div>
             {!filteredPeople.length && <EmptyState title="No personnel match" description="Try another status, station, or search phrase." />}
-            <Pagination {...page} />
+            <Pagination {...page} next={() => { clearPerson(); page.next() }} previous={() => { clearPerson(); page.previous() }} />
           </>}
         </Panel>
 

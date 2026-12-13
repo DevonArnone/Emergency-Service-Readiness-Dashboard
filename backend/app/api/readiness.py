@@ -11,6 +11,7 @@ from app.models import (
     AvailabilityStatus,
     Personnel,
     Unit,
+    UnitOperationalStatus,
     UnitAssignment,
     Certification,
     RenewalTask,
@@ -212,7 +213,7 @@ async def archive_unit(unit_id: str) -> Unit:
         raise HTTPException(status_code=409, detail="Cancel active assignments before archiving unit")
     before = unit.model_copy()
     unit.is_archived = True
-    unit.operational_status = "OUT_OF_SERVICE"
+    unit.operational_status = UnitOperationalStatus.OUT_OF_SERVICE
     units_store[unit_id] = unit
     record_audit("ARCHIVED", "unit", unit_id, f"Archived {unit.unit_name}", details=unit_service_details(before, unit))
     return unit

@@ -1,0 +1,85 @@
+/* Weather: radar map first with docked conditions and alerts, the loop beneath it, then the forecast stage. */
+.command { --map-h: clamp(460px, calc(100dvh - 320px), 820px); display: grid; min-width: 0; }
+.command > * { min-width: 0; }
+.commandMap { height: var(--map-h); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.scrubber { border-top: 1px solid var(--stage-rule); border-top-left-radius: 0; border-top-right-radius: 0; }
+.dock { position: absolute; top: 12px; right: 12px; bottom: 12px; z-index: 7; display: flex; flex-direction: column; gap: 10px; width: 380px; overflow-y: auto; color: var(--ink); }
+.dock > * { flex: 0 0 auto; box-shadow: var(--shadow-float); }
+.dockFlow { display: grid; gap: 16px; margin-top: 16px; }
+
+/* This hour */
+.now { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.now strong { display: block; font-size: 2.75rem; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
+.now p { margin-top: 6px; color: var(--ink-2); font-size: 0.9375rem; }
+.nowFacts { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nowFacts small { color: var(--ink-3); font-size: 0.8125rem; font-weight: 400; }
+
+/* Wind dial, shared by "This hour" (workspace) and the selected period (stage) */
+.dial { flex: 0 0 auto; overflow: visible; }
+.dialRing { fill: none; stroke: var(--rule-strong); stroke-width: 1.5; }
+.dialTick { stroke: var(--ink-3); stroke-width: 1.2; }
+.dialLabel { fill: var(--ink-2); font-family: var(--font-mono); font-size: 8.5px; font-weight: 600; }
+.dialArrow { fill: var(--cobalt); stroke: var(--cobalt); stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--cobalt) 55%, transparent)); }
+.dialArrow circle { fill: var(--surface, var(--stage)); stroke-width: 2; }
+
+/* Alerts */
+.hazards { display: grid; }
+.hazards li { display: grid; gap: 4px; padding: 14px 16px; border-bottom: 1px solid var(--rule); box-shadow: inset 3px 0 0 transparent; transition: background 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
+.hazards li:last-child { border-bottom: 0; }
+.hazards li[data-selected] { background: var(--cobalt-soft); box-shadow: inset 3px 0 0 var(--cobalt); }
+.hazards li > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hazards time { color: var(--ink-3); font-size: 0.8125rem; }
+.hazards h3 { font-size: 0.9375rem; }
+.hazards p { color: var(--ink-2); font-size: 0.875rem; }
+.hazards small { color: var(--ink-3); font-size: 0.75rem; }
+.hazards button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; }
+.hazards button svg { width: 14px; height: 14px; }
+
+/* Forecast stage */
+.forecast { display: flex; flex-direction: column; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; color: var(--stage-ink-2); font-size: 0.75rem; list-style: none; }
+.key li { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 14px; height: 3px; border-radius: 2px; background: var(--stage-cobalt); box-shadow: 0 0 6px var(--stage-glow); }
+.key i[data-kind='rain'] { width: 8px; height: 10px; border-radius: 1px; background: var(--map-stream); box-shadow: none; }
+.key i[data-kind='wind'] { width: 8px; height: 9px; border-radius: 0; background: var(--stage-ink-2); box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.periods { display: flex; gap: 8px; overflow-x: auto; padding: 14px 16px; border-top: 1px solid var(--stage-rule); }
+.periods button { position: relative; display: grid; flex: 0 0 148px; gap: 2px; padding: 10px 12px; border: 1px solid var(--stage-rule); border-radius: var(--radius-control); background: var(--stage-2); color: var(--stage-ink); text-align: left; transition: background 150ms var(--ease-out), border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
+.periods button:hover { background: var(--stage-3); }
+.periods button[aria-pressed='true'] { border-color: var(--stage-cobalt); background: var(--stage-selected); box-shadow: 0 0 14px -4px var(--stage-glow); }
+.periods span { color: var(--stage-ink-2); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.periods button[aria-pressed='true'] span, .periods button[aria-pressed='true'] small { color: var(--stage-selected-ink); }
+.periods strong { font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
+.periods small { color: var(--stage-ink-2); font-size: 0.8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.periods em { position: absolute; top: 10px; right: 10px; color: color-mix(in srgb, var(--map-stream) 55%, var(--stage-ink)); font-size: 0.6875rem; font-style: normal; }
+
+.selection { display: grid; gap: 20px; padding: 16px; border-top: 1px solid var(--stage-rule); background: linear-gradient(var(--stage-2), var(--stage)); }
+.selection :global(.ui-label) { color: var(--stage-ink-2); }
+.selectionText { display: grid; gap: 6px; min-width: 0; }
+.selectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.selectionHead h3 { color: var(--stage-ink); font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.01em; }
+.selectionHead strong { color: var(--stage-ink); font-size: 2.5rem; line-height: 1; font-weight: 600; letter-spacing: -0.03em; }
+.short { color: var(--stage-ink); font-size: 0.9375rem; }
+.narrative { max-width: 70ch; color: var(--stage-ink-2); font-size: 0.9375rem; }
+.wind { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 20px; }
+.wind :global(.ui-facts) dt { color: var(--stage-ink-2); }
+.wind :global(.ui-facts) dd { color: var(--stage-ink); }
+.selection .dialRing { stroke: var(--stage-rule); }
+.selection .dialTick { stroke: var(--stage-quiet); }
+.selection .dialLabel { fill: var(--stage-ink-2); }
+.selection .dialArrow { fill: var(--stage-cobalt); stroke: var(--stage-cobalt); filter: drop-shadow(0 0 5px var(--stage-glow)); }
+.selection .dialArrow circle { fill: var(--stage); }
+.ledgerPanel { margin-top: 10px; }
+
+@media (min-width: 1000px) {
+  .selection { grid-template-columns: minmax(0, 1.3fr) minmax(320px, 1fr); align-items: center; }
+}
+/* The stage header wraps on phones, so the map sizes to its content and the legend stays in view. */
+@media (max-width: 767px) {
+  .commandMap { height: auto; }
+}
+@media (max-width: 520px) {
+  .selectionHead strong, .now strong { font-size: 2.25rem; }
+  .wind { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; }
+  .wind svg { width: 84px; height: 84px; }
+  .nowFacts { grid-template-columns: 1fr; }
+}

@@ -32,7 +32,7 @@ from app.api.operations import (  # noqa: E402
 )
 from app.api.readiness import _validate_assignment  # noqa: E402
 from app.models import (  # noqa: E402
-    IncidentStatus, IncidentType, OperationalIncident, OperationsSnapshot, Personnel,
+    IncidentStatus, IncidentType, OperationalIncident, OperationsSnapshot, Personnel, UnitOperationalStatus,
 )
 from app.persistence import PersistentStore  # noqa: E402
 from app.services.demo_service import seed_demo  # noqa: E402
@@ -67,6 +67,26 @@ class OperationsApiTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         seed_demo()
         self.station_id = "fs-01"
+
+    async def test_demo_reset_preserves_counts_and_provenance(self) -> None:
+        from app.api.operations import demo_reset
+        from app.models import DemoResetResponse
+
+        response = DemoResetResponse.model_validate(await demo_reset())
+        self.assertTrue(response.seeded.synthetic)
+        self.assertEqual(response.seeded.personnel, 1450)
+        self.assertEqual(response.seeded.units, 131)
+        self.assertEqual(response.seeded.stations, 39)
+
+    async def test_snapshot_reuses_county_readiness(self) -> None:
+        from unittest.mock import patch
+        from app.services.readiness_service import ReadinessService
+
+        for scope in (None, self.station_id):
+            with patch.object(ReadinessService, "check_all_units", wraps=ReadinessService.check_all_units) as compute:
+                snapshot = await operations_snapshot(scope)
+                compute.assert_called_once_with()
+                self.assertEqual(snapshot["summary"].total_units, len(snapshot["units"]))
 
     async def test_snapshot_respects_station_scope(self) -> None:
         snapshot = await operations_snapshot(self.station_id)
@@ -273,7 +293,7 @@ class LifecycleHistoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("recorded_at", event.details)
 
         unit = units_store["unit-engine-01"]
-        await update_unit(unit.unit_id, unit.model_copy(update={"operational_status": "MAINTENANCE"}))
+        await update_unit(unit.unit_id, unit.model_copy(update={"operational_status": UnitOperationalStatus.MAINTENANCE}))
         event = max((item for item in audit_events_store.values() if item.entity_id == "unit-engine-01"), key=lambda item: item.created_at)
         self.assertEqual((event.details["before_status"], event.details["after_status"]), ("AVAILABLE", "MAINTENANCE"))
         self.assertTrue(event.details["service_state"])

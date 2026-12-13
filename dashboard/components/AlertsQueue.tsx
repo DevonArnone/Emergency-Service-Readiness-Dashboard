@@ -21,7 +21,7 @@ export default function AlertsQueue({ alerts, loading, error, retry, stations, u
   const router = useRouter()
   const params = useSearchParams()
   const { setStationId } = useStationScope()
-  const [filter, setFilter] = useState<StateFilter>('OPEN')
+  const [filter, setFilter] = useState<StateFilter>(() => alerts.find(alert => alert.alert_id === params.get('alert'))?.state || 'OPEN')
   const [search, setSearch] = useState('')
   const [inspectorOpen, setInspectorOpen] = useState(Boolean(params.get('alert')))
   const unitName = (id?: string | null) => id ? units.find((unit) => unit.unit_id === id)?.unit_name || id.replace(/^unit-/, '').toUpperCase() : null
@@ -30,7 +30,14 @@ export default function AlertsQueue({ alerts, loading, error, retry, stations, u
   const term = search.trim().toLowerCase()
   const rows = alerts.filter((alert) => (filter === 'ALL' || alert.state === filter) && (!term || `${alert.message} ${alert.alert_type} ${unitName(alert.unit_id) || ''} ${stationName(alert.station_id) || ''}`.toLowerCase().includes(term)))
   const requested = params.get('alert')
-  const selected = alerts.find((alert) => alert.alert_id === requested) || rows[0]
+  const selected = requested ? rows.find(alert => alert.alert_id === requested) : rows[0]
+
+  function clearSelection() {
+    setInspectorOpen(false)
+    const query = new URLSearchParams(params.toString())
+    query.delete('alert')
+    router.replace(`/readiness?${query}`, { scroll: false })
+  }
 
   function select(id: string) {
     setInspectorOpen(true)
@@ -43,6 +50,7 @@ export default function AlertsQueue({ alerts, loading, error, retry, stations, u
   return (
     <div className="ui-page" data-view="alerts">
       <PageHeader title="Alerts" description="Operational exceptions awaiting review. Acknowledge to take ownership; resolve when the cause is cleared. Every action is recorded." />
+      {requested && !selected && !loading && <p role="status" className="ui-notice" data-tone="info">Requested alert unavailable in this view. Check the filter or choose another alert.</p>}
       {error && <ErrorState message={error} retry={retry} />}
       <SummaryStrip label="Alert summary" items={[
         { label: 'Open', value: loading ? '—' : count('OPEN'), detail: 'awaiting duty officer review', tone: count('OPEN') ? 'bad' : undefined },
@@ -51,9 +59,9 @@ export default function AlertsQueue({ alerts, loading, error, retry, stations, u
       ]} />
       <div className="ui-toolbar">
         <div className="ui-segmented" role="group" aria-label="Alert state">
-          {FILTERS.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+          {FILTERS.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); clearSelection() }}>{label}</button>)}
         </div>
-        <SearchInput label="Search alerts" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search message, unit, or station" />
+        <SearchInput label="Search alerts" value={search} onChange={(event) => { setSearch(event.target.value); if (requested) clearSelection() }} placeholder="Search message, unit, or station" />
       </div>
       <div className="ui-workspace" data-inspector="true">
         <Panel title="Exception queue" description={`${rows.length} of ${alerts.length} alerts in the current scope · newest first`} flush>
