@@ -161,7 +161,7 @@ No claim is made about consumer-lag reduction or production scale.
 
 ## Frontend
 
-Next.js 16 (App Router), React 19, TypeScript, TanStack Query, Zod, Radix primitives, Recharts, MapLibre GL, deck.gl, and d3-force. The interface is dark by default with a light theme on the toggle; the design system is documented in [DESIGN.md](DESIGN.md).
+Next.js 16 (App Router), React 19, TypeScript, TanStack Query, Zod, Radix primitives, Recharts, MapLibre GL, deck.gl, and d3-force. The interface defaults to dark mode. Use the theme toggle to switch to light mode.
 
 **Where things are**
 
@@ -263,7 +263,7 @@ infra/                     Keycloak realm, PostgreSQL runtime role
 docs/                      architecture, security, quality record, execution plans
 ```
 
-Further reading: [PRODUCT.md](PRODUCT.md) for scope and constraints, [DESIGN.md](DESIGN.md) for the interface system, [PROJECT_GUIDE.md](PROJECT_GUIDE.md) for how changes are planned and checked.
+See the [project guide](PROJECT_GUIDE.md) for how changes are planned and checked.
 
 ## Disclaimer
 

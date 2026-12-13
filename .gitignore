@@ -44,6 +44,14 @@ out/
 *.log
 
 
+# Local design notes, tooling and review captures
+/DESIGN.md
+/PRODUCT.md
+.impeccable/
+.agents/
+.codex/
+/generated_images/
+
 # Agent instruction files (local only)
 AGENTS.md
 **/AGENTS.md
